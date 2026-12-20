@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=0.75, minimum-scale=0.5, maximum-scale=2.0, user-scalable=yes" />
+    <title>弹幕统计分析</title>
+    <link rel="stylesheet" href="../modules/layui/css/layui.css">
+    <link rel="stylesheet" href="../css/public.css?t=2026_01_01">
+    <script src="../modules/layui/layui.js"></script>
+    <script src="../js/public.js?t=2026_01_01"></script>
+    <script src="dialog/liveDetail.js?t=2026_01_01"></script>
+    <script src="dialog/liveChatDetail.js?t=2026_01_01"></script>
+    <script src="../js/marked.min.js"></script>
+    <script src="dialog/downloadBullet.js?t=2026_01_01"></script>
+</head>
+<body>
+<ul class="layui-nav layui-bg-cyan" lay-filter="demo">
+    <li class="layui-nav-item layui-this"><a href="liveChat.html">弹幕列表</a></li>
+    <li class="layui-nav-item"><a href="analyse.html">弹幕统计</a></li>
+    <li class="layui-nav-item"><a href="srtInfo.html">字幕数据</a></li>
+    <!--<li class="layui-nav-item"><a href="liveInfo.html">数据管理</a></li>-->
+</ul>
+<div class="layuimini-container layuimini-page-anim">
+    <div class="layuimini-main" style="min-height: 690px;">
+        <fieldset class="table-search-fieldset">
+            <form class="layui-form layui-form-pane" lay-filter="search-form">
+                <div class="layui-form-item">
+                    <div class="layui-inline">
+                        <label class="layui-form-label" id="date-label">选择日期</label>
+                        <div class="layui-input-inline">
+                            <select name="liveDate" id="liveDate" lay-filter="live-date-select">
+                            </select>
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <label class="layui-form-label">关键字</label>
+                        <div class="layui-input-inline">
+                            <input type="text" name="message" autocomplete="off" class="layui-input" placeholder="请输入弹幕关键字">
+                        </div>
+                    </div>
+                    <div class="layui-inline ">
+                        <label class="layui-form-label">用户名</label>
+                        <div class="layui-input-inline">
+                            <input type="text" name="authorName" id="authorName" autocomplete="off" class="layui-input" placeholder="请输入用户名关键字">
+                        </div>
+                    </div>
+                    <div class="layui-inline layui-hide">
+                        <label class="layui-form-label">自动刷新</label>
+                        <div class="layui-input-block">
+                            <input type="checkbox" name="refersh" lay-skin="switch" lay-filter="refersh-checkbox">
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <button id="submit" class="layui-btn" lay-submit lay-filter="search-btn"><i class="layui-icon"></i>查询</button>
+                    </div>
+                    <div class="layui-inline">
+                        <button id="showDetail" class="layui-btn"><i class="layui-icon"></i>详情</button>
+                    </div>
+                    <div class="layui-inline">
+                        <button id="downloadBullet" class="layui-btn">
+                            <i class="layui-icon"></i><span>下载弹幕</span>
+                            <i class="layui-icon layui-icon-down layui-font-12"></i>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </fieldset>
+        <table class="layui-hide" id="liveChatData" lay-filter="liveChatTableFilter"></table>
+    </div>
+</div>
+<script>
+    layui.use(['dropdown', 'laydate', 'form', 'table', 'element'], function (){
+        const $ = layui.jquery,
+            dropdown = layui.dropdown,
+            form = layui.form,
+            layer = layui.layer,
+            table = layui.table;
+        let currentLiveInfo = null;
+        let interval = null;
+        window.form = form;
+        window.dropdown = dropdown;
+        window.$ = $;
+        const cols = [[
+            {field: 'liveDate', width: 125, title: '日期', sort: true, hide: true},
+            {field: 'authorName', width: 180, title: '用户名',templet: (d)=>{
+                if(d.authorImage){
+                    if (d.authorImage.startsWith("https://yt4.ggpht.com/")) {
+                        return `<div class="authorInfo" data-id="${d.authorId}"><img alt="" class="header" src="${d.authorImage}=s32-c-k-c0x00ffffff-no-rj">${d.authorName}</div>`;
+                    } else {
+                        return `<div class="authorInfo" data-id="${d.authorId}"><img alt="" class="header" src="${d.authorImage}">${d.authorName}</div>`;
+                    }
+                } else if (d.authorId && !isNaN(d.authorId)) {
+                    return `<div class="authorInfo" data-id="${d.authorId}"><img alt="" class="twitch" src="https://twitch.tv/favicon.ico">${d.authorName}</div>`;
+                }
+                return `<div data-id="${d.authorId}">${d.authorName}</div>`;
+            }},
+            {field: 'message', minWidth: 180, title: '消息',templet: (d)=>{
+                let message = d.message || '';
+                if(d.emotesCount){
+                    const span_id = Math.random().toString(36);
+                    message = '<span id="' + span_id + '">' + message + '</span>';
+                    getEmoteMessage(d.message).then(result => document.getElementById(span_id).innerHTML = result);
+                }
+                const scInfo = d.scInfo;
+                if(scInfo){
+                    const index = scInfo.indexOf("#");
+                    if(index > -1){
+                        const color = scInfo.substring(index, index + 7);
+                        if(d.scAmount){
+                            message = '<span style="color: '+ color +'">('+ d.scAmount +') '+ message +'</span>';
+                        }
+                    }
+                }
+                return message;
+            }},
+            {field: 'timeText', width: 90, title: '时间', sort: true, align: "right", templet: (d)=>{
+                return getTimeHtml(d.timestamp, d.timeText, d.liveDate);
+            }},
+        ]];
+        table.render({
+            elem: '#liveChatData',
+            method:'post',
+            cols: cols,
+            loading: false,
+            done: function(res){
+                $("#submit").removeClass("layui-btn-disabled");
+                $(".authorInfo").click(function (){
+                    const authorId = $(this).data("id");
+                    const authorName = $(this).html();
+                    showAuthorInfo(authorId, authorName);
+                })
+            },
+            page: true,
+            limits: [10, 15, 20, 50, 100],
+            limit: 15,
+        });
+        table.on('rowDouble(liveChatTableFilter)', tr => {
+            const data = tr.data;
+            showLiveChatDetailDialog(data.liveDate, data.id, currentLiveInfo);
+            return false;
+        });
+        // 监听搜索操作
+        form.on('submit(search-btn)', data => {
+            if($("#submit").hasClass("layui-btn-disabled")){
+                return false;
+            }
+            $("#submit").addClass("layui-btn-disabled");
+            //执行搜索重载
+            const queryInfo = data.field;
+            if(currentLiveInfo){
+                queryInfo.liveStatus = currentLiveInfo.liveStatus;
+            }
+            table.reload('liveChatData', {
+                page: {curr: 1},
+                where: queryInfo
+            });
+            if(data.field.refersh == "on"){
+                $("input[name='refersh']").prop("checked",false);
+                form.render();
+                clearInterval(interval);
+            }
+            return false;
+        });
+        form.on('select(live-date-select)', () => {
+            const data = form.val("search-form");
+            currentLiveInfo = $("#liveDate option:selected").data("liveInfo");
+            if(currentLiveInfo){
+                data.liveStatus = currentLiveInfo.liveStatus;
+                if(currentLiveInfo.liveStatus == "1"){
+                    $("input[name='refersh']").closest(".layui-inline").removeClass("layui-hide");
+                    $("input[name='refersh']").prop("checked",true);
+                    form.render();
+                    setRefershInterval();
+                }else{
+                    $("input[name='refersh']").closest(".layui-inline").addClass("layui-hide");
+                }
+                cols[0][0]["hide"] = true;
+            }else{
+                cols[0][0]["hide"] = false;
+            }
+            table.reload('liveChatData', {
+                page: {curr: 1},
+                where: data,
+                cols: cols
+            });
+        })
+        $("#showDetail").click(() => {
+            showLiveDetailDialog(currentLiveInfo);
+            return false;
+        })
+
+        function showAuthorInfo(authorId, authorName) {
+            $.ajax({
+                url: '../api/authorInfo/queryAuthorInfo',
+                data: {
+                    authorId: authorId,
+                },
+            }).then((authorInfo) => {
+                let html = [];
+                html.push(`id: ${authorId}`);
+                if (isNaN(authorId)) {
+                    html.push(`昵称: <a target="_blank" href="https://www.youtube.com/channel/${authorId}">${authorInfo.lastAuthorName}</a>`);
+                } else {
+                    html.push(`昵称: ${authorInfo.lastAuthorName}`);
+                }
+
+                let firstTimeHtml = getTimeHtml(authorInfo.firstTimestamp, authorInfo.firstTimeText, authorInfo.firstLiveDate);
+                html.push(`首次发言: ${authorInfo.firstLiveDate} ${firstTimeHtml}`);
+                html.push(`发言内容: ${authorInfo.firstMessage}`);
+
+                let lastTimeHtml = getTimeHtml(authorInfo.lastTimestamp, authorInfo.lastTimeText, authorInfo.lastLiveDate);
+                html.push(`最近发言: ${authorInfo.lastLiveDate} ${lastTimeHtml}`);
+                html.push(`发言内容: ${authorInfo.lastMessage}`);
+
+                html.push(`发言数量: ${authorInfo.messageCount}`);
+                const authorNameCount = authorInfo.authorNameCount;
+                if (authorNameCount > 1) {
+                    html.push(`昵称数量: ${authorNameCount}`);
+                    html.push(`历史昵称: ${authorInfo.allAuthorNames}`);
+                }
+                layer.alert(html.join('<hr>'), {
+                    area: ["500px", null],
+                    title: authorName,
+                    skin: 'layui-layer-rim', //加上边框
+                    shade: 0.3,
+                    shadeClose: true,
+                    btn: [],
+                });
+            })
+        }
+
+        function getTimeHtml(timestamp, timeText, liveDate) {
+            const sendDateTime = formatTime(timestamp / 1000);
+            const title = "发送时间：" + sendDateTime;
+            let timeHtml = '';
+            if (timeText) {
+                const liveInfo = currentLiveInfo && currentLiveInfo.liveDate == liveDate ? currentLiveInfo : null;
+                return getUrlTag(getLiveUrl(liveInfo, liveDate), timeText, title);
+            } else {
+                const sendTime = sendDateTime.substring(11);
+                return `<span title="${title}">${sendTime}</span>`;
+            }
+        }
+        //下载弹幕按钮
+        dropdown.render({
+            elem: '#downloadBullet',
+            data: [
+                {title: '使用默认配置', id: 1},
+                {title: '自定义...', id: 2}
+            ],
+            click: function (obj) {
+                if(obj.id == 1){
+                    downloadBullet();
+                }else if(obj.id == 2){
+                    showDownloadBulletDialog(downloadBullet);
+                }
+            }
+        });
+        //用户信息下拉框
+        const authorDropdown = dropdown.render({
+            elem: '#authorName',
+            trigger: "click",
+            closeOnClick: false,
+            data: [{
+                title: ' ',
+                templet: '<span style="color: #5f5f5f;">请输入用户名关键字</span>'
+            }],
+            click: function (clickAuthorData) {
+                const clickAuthorName = $.trim(clickAuthorData.title);
+                if(!clickAuthorName){
+                    return;
+                }
+                form.val('search-form', {
+                    authorName: clickAuthorName
+                });
+                $("#submit").trigger("click");
+            }
+        });
+        function refreshAuthorDropdown(authorName){
+            $.ajax({
+                url: '../api/authorInfo/queryListBySelector',
+                data: {
+                    authorName: authorName
+                },
+            }).then((authorInfoList) => {
+                let authorData = [];
+                if (authorInfoList && authorInfoList.length > 0) {
+                    authorInfoList.forEach(authorInfo => {
+                        let title = authorInfo.lastAuthorName;
+                        let templet = authorInfo.lastAuthorName;
+                        let allAuthorNames = authorInfo.allAuthorNames;
+                        const index = allAuthorNames.indexOf(", ");
+                        if (index > -1) {
+                            allAuthorNames = allAuthorNames.substring(index + 2);
+                        }
+                        if (allAuthorNames.length > 20) {
+                            allAuthorNames = allAuthorNames.substring(0, 17) + "...";
+                        }
+                        if (authorInfo.lastAuthorName != allAuthorNames) {
+                            title = `${authorInfo.lastAuthorName}「${allAuthorNames}」`;
+                            templet = `${authorInfo.lastAuthorName}<span style="color: #5f5f5f;">「${allAuthorNames}」</span>`;
+                        }
+                        if(authorInfo.authorImage){
+                            if (authorInfo.authorImage.startsWith("https://yt4.ggpht.com/")) {
+                                templet = `<div><img alt="" class="header" src="${authorInfo.authorImage}=s32-c-k-c0x00ffffff-no-rj">${templet}</div>`;
+                            } else {
+                                templet = `<div><img alt="" class="header" src="${authorInfo.authorImage}">${templet}</div>`;
+                            }
+                        } else if (authorInfo.authorId && !isNaN(authorInfo.authorId)) {
+                            templet = `<div><img alt="" class="twitch" src="https://twitch.tv/favicon.ico">${templet}</div>`;
+                        }
+                        authorData.push({
+                            title: title,
+                            templet: templet
+                        });
+                    });
+                }else{
+                    authorData.push({
+                        title: ' ',
+                        templet: '<span style="color: #5f5f5f;">未找到此用户</span>'
+                    })
+                }
+                authorDropdown.reloadData({
+                    data: authorData
+                });
+            })
+        }
+        //绑定事件
+        let timeoutId = null;
+        let lastKeywords = null;
+        $('#authorName').on('input', function () {
+            const authorName = $('#authorName').val().trim();
+            if(!authorName || authorName.indexOf("'") > -1 || lastKeywords == authorName){
+                return;
+            }
+            lastKeywords = authorName;
+            // 清除之前的定时器
+            clearTimeout(timeoutId);
+            // 设置新的定时器
+            timeoutId = setTimeout(function () {
+                refreshAuthorDropdown(authorName);
+            }, 500);
+        });
+        function downloadBullet(config) {
+            if($("#downloadBullet").hasClass("layui-btn-disabled")){
+                return false;
+            }
+            $("#downloadBullet").addClass("layui-btn-disabled");
+            $("#downloadBullet span").text("下载中...");
+            let data = {
+                fileType: "ass",
+                liveDate: currentLiveInfo.liveDate,
+            }
+            if(config != null){
+                $.extend(data, config);
+            }
+            $.ajax({
+                url: '../api/liveInfo/downloadBullet',
+                data: data,
+                method: 'post'
+            }).then((result) => {
+                const code = result.code;
+                const msg = result.msg;
+                $("#downloadBullet").removeClass("layui-btn-disabled");
+                $("#downloadBullet span").text("下载弹幕");
+                if(code != 200 || !result.data){
+                    layer.msg("下载失败，原因：" + msg);
+                    return false;
+                }
+                const data = result.data;
+                if(data.length < 3){
+                    layer.msg("下载失败，原因：" + data[0]);
+                    return false;
+                }
+                const bulletDetail = data[0];
+                const bulletFileName = data[1];
+                const bulletContent = data[2];
+                // 创建Blob对象
+                var blob = new Blob([bulletContent], {type: 'text/plain'});
+                // 创建下载链接
+                var downloadLink = document.createElement('a');
+                downloadLink.href = URL.createObjectURL(blob);
+                downloadLink.download = bulletFileName;
+                // 将链接添加到页面，并触发点击事件进行下载
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                // 清理
+                document.body.removeChild(downloadLink);
+                layer.msg("下载成功 " + bulletDetail.replace(/\n/g, "<br>"));
+            }, () => {
+                $("#downloadBullet").removeClass("layui-btn-disabled");
+                $("#downloadBullet span").text("下载弹幕");
+                layer.msg("下载失败");
+            })
+            return false;
+        }
+        form.on('switch(refersh-checkbox)',(res) => {
+            const checked = $(res.elem).prop("checked");
+            if(checked){
+                setRefershInterval();
+            }else {
+                clearInterval(interval);
+            }
+        })
+        initLiveDateSelector((info)=>{
+            currentLiveInfo = info;
+            table.reload('liveChatData', {
+                loading: true,
+                url: '../api/liveChat/queryList',
+                where: {
+                    liveDate: info.liveDate,
+                    liveStatus: info.liveStatus,
+                }
+            });
+            if(currentLiveInfo && currentLiveInfo.liveStatus == "1"){
+                $("input[name='refersh']").closest(".layui-inline").removeClass("layui-hide");
+                $("input[name='refersh']").prop("checked",true);
+                form.render();
+                setRefershInterval();
+            }
+        },true)
+        function setRefershInterval(){
+            interval = setInterval(()=>{
+                if(currentLiveInfo && currentLiveInfo.liveStatus == "1"){
+                    table.reload('liveChatData');
+                }else{
+                    clearInterval(interval);
+                }
+            }, 8000)
+        }
+        initSchemaNav();
+    });
+</script>
+</body>
+</html>

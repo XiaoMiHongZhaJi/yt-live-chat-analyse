@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=0.75, minimum-scale=0.5, maximum-scale=2.0, user-scalable=yes" />
+    <title>弹幕统计分析</title>
+    <link rel="stylesheet" href="../modules/layui/css/layui.css">
+    <link rel="stylesheet" href="../css/public.css?t=2026_01_01">
+    <script src="../modules/layui/layui.js"></script>
+    <script src="../js/public.js?t=2026_01_01"></script>
+    <script src="dialog/liveDetailEdit.js?t=2026_01_01"></script>
+    <style>
+        .tableBar a{
+            margin: 2px;
+        }
+    </style>
+</head>
+<body>
+<ul class="layui-nav layui-bg-cyan" lay-filter="demo">
+    <li class="layui-nav-item"><a href="liveChat.html">弹幕列表</a></li>
+    <li class="layui-nav-item"><a href="analyse.html">弹幕统计</a></li>
+    <li class="layui-nav-item"><a href="srtInfo.html">字幕数据</a></li>
+    <li class="layui-nav-item layui-this"><a href="liveInfo.html">数据管理</a></li>
+    <li class="layui-nav-item"><a href="userManage.html">用户管理</a></li>
+</ul>
+<div class="layuimini-container layuimini-page-anim">
+    <div class="layuimini-main">
+        <table class="layui-hide" id="liveInfo" lay-filter="currentTableFilter"></table>
+    </div>
+    <div class="layuimini-main">
+        <fieldset class="table-search-fieldset">
+            <legend>新增直播</legend>
+            <form class="layui-form layui-form-pane" lay-filter="search-form" action="" method="post" enctype="multipart/form-data" role="form">
+                <div class="layui-form-item">
+                    <div class="layui-inline">
+                        <label class="layui-form-label">开播地址</label>
+                        <div class="layui-input-inline">
+                            <input type="text" name="url" autocomplete="off" class="layui-input" placeholder="url，必填">
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <label class="layui-form-label" id="date-label">开播日期</label>
+                        <div class="layui-input-inline">
+                            <input type="text" name="liveDate" autocomplete="off" id="liveDate" class="layui-input" placeholder="非必填">
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <label class="layui-form-label">标题</label>
+                        <div class="layui-input-inline">
+                            <input type="text" name="title" autocomplete="off" class="layui-input" placeholder="非必填">
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <label class="layui-form-label">直播状态</label>
+                        <div class="layui-input-inline">
+                            <select name="liveStatus">
+                                <option value="">自动判断</option>
+                                <option value="0">直播预告</option>
+                                <option value="1">直播中</option>
+                                <option value="2">已结束</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <label class="layui-form-label">补全信息</label>
+                        <div class="layui-input-block">
+                            <input type="checkbox" name="getLiveInfo" checked lay-skin="switch">
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <label class="layui-form-label">下载弹幕</label>
+                        <div class="layui-input-block">
+                            <input type="checkbox" name="downLiveChat" checked lay-skin="switch">
+                        </div>
+                    </div>
+                    <div class="layui-inline">
+                        <button class="layui-btn" id="submit" lay-submit lay-filter="add-btn">提交</button>
+                    </div>
+                </div>
+            </form>
+        </fieldset>
+    </div>
+</div>
+<script type="text/html" id="currentTableBar">
+    <div class="tableBar" style="padding-top: 5px;">
+        <a lay-event="edit" title="编辑信息">
+            <svg t="1653155523891" class="icon" viewBox="0 0 1069 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6972" width="16" height="16"><path d="M746.027944 190.083832q-11.241517 0-18.906188-7.664671t-12.774451-17.884232-7.664671-20.9501-2.55489-17.884232l0-125.700599 2.043912 0q9.197605 0 17.373253 2.043912t19.928144 9.708583 28.61477 21.461078 42.411178 36.279441q27.592814 24.526946 43.944112 41.389222t25.037924 28.61477 10.730539 19.928144 2.043912 14.307385l0 16.351297-150.227545 0zM1063.856287 671.42515q3.065868 8.175649 4.087824 20.439122t-10.219561 23.50499q-5.10978 5.10978-9.197605 9.708583t-7.153693 7.664671q-4.087824 4.087824-7.153693 6.131737l-86.866267-85.844311q6.131737-5.10978 13.796407-12.263473t12.774451-11.241517q12.263473-11.241517 26.570858-9.708583t23.50499 6.642715q10.219561 5.10978 21.972056 17.884232t17.884232 27.081836zM703.105788 766.467066q22.483034 0 37.812375-12.263473l-198.259481 206.43513-282.05988 0q-19.417166 0-42.411178-11.241517t-42.922156-29.636727-33.213573-42.411178-13.285429-49.56487l0-695.952096q0-21.461078 9.708583-44.966068t26.570858-42.411178 38.323353-31.680639 44.966068-12.774451l391.409182 0 0 127.744511q0 19.417166 6.131737 41.9002t18.906188 41.389222 33.213573 31.680639 49.053892 12.774451l149.205589 0 0 338.267465-140.007984 145.117764q11.241517-16.351297 11.241517-35.768463 0-26.570858-18.906188-45.477046t-45.477046-18.906188l-383.233533 0q-26.570858 0-44.966068 18.906188t-18.39521 45.477046 18.39521 44.966068 44.966068 18.39521l383.233533 0zM319.872255 383.233533q-26.570858 0-44.966068 18.906188t-18.39521 45.477046 18.39521 44.966068 44.966068 18.39521l383.233533 0q26.570858 0 45.477046-18.39521t18.906188-44.966068-18.906188-45.477046-45.477046-18.906188l-383.233533 0zM705.149701 895.233533l13.285429-13.285429 25.548902-25.548902q15.329341-15.329341 33.724551-34.235529t36.790419-37.301397q43.944112-43.944112 99.129741-98.107784l85.844311 85.844311-99.129741 99.129741-36.790419 36.790419-33.724551 33.724551q-14.307385 14.307385-24.015968 24.526946t-10.730539 11.241517q-5.10978 4.087824-11.241517 8.686627t-12.263473 7.664671-18.906188 7.664671-26.05988 8.686627-25.548902 7.153693-18.39521 4.087824q-12.263473 2.043912-16.351297-3.065868t-2.043912-17.373253q1.021956-6.131737 4.087824-18.39521t7.153693-25.037924 7.664671-24.015968 5.620758-15.329341q6.131737-13.285429 16.351297-23.50499z" p-id="6973" fill="#515151"></path></svg>
+        </a>
+        <a lay-event="downLiveChat" id="downLiveChat" title="下载弹幕数据">
+            <svg t="1653714580411" class="icon error" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="8262" width="16" height="16"><path d="M827.392 195.584q65.536 65.536 97.792 147.456t32.256 167.936-32.256 167.936-97.792 147.456-147.456 98.304-167.936 32.768-168.448-32.768-147.968-98.304-98.304-147.456-32.768-167.936 32.768-167.936 98.304-147.456 147.968-97.792 168.448-32.256 167.936 32.256 147.456 97.792zM720.896 715.776q21.504-21.504 18.944-49.152t-24.064-49.152l-107.52-107.52 107.52-107.52q21.504-21.504 24.064-49.152t-18.944-49.152-51.712-21.504-51.712 21.504l-107.52 106.496-104.448-104.448q-21.504-20.48-49.152-23.04t-49.152 17.92q-21.504 21.504-21.504 52.224t21.504 52.224l104.448 104.448-104.448 104.448q-21.504 21.504-21.504 51.712t21.504 51.712 49.152 18.944 49.152-24.064l104.448-104.448 107.52 107.52q21.504 21.504 51.712 21.504t51.712-21.504z" p-id="8263" fill="#d4237a"></path></svg>
+            <svg t="1667738744319" class="icon done layui-hide" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="15924" width="16" height="16"><path d="M514.048 59.392q93.184 0 174.592 35.328t142.336 96.768 96.256 143.36 35.328 175.104-35.328 175.616-96.256 143.872-142.336 96.768-174.592 35.328-175.104-35.328-142.848-96.768-96.256-143.872-35.328-175.616 35.328-175.104 96.256-143.36 142.848-96.768 175.104-35.328zM795.648 423.936q18.432-18.432 19.456-45.568t-17.408-45.568-45.056-17.92-45.056 18.944l-288.768 288.768-99.328-98.304q-18.432-18.432-45.056-18.944t-45.056 17.92-18.944 43.52 17.92 43.52l142.336 143.36q18.432 18.432 48.128 17.92t48.128-18.944l-4.096 4.096z" p-id="15925" fill="#515151"></path></svg>
+            <img src="../img/loading.gif" class="icon loading layui-hide" style="height: 16px;margin-bottom: 8px;">
+            <svg t="1653157120457" class="icon down" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="8022" width="16" height="16"><path d="M828.975746 894.125047 190.189132 894.125047c-70.550823 0-127.753639-57.18542-127.753639-127.752616L62.435493 606.674243c0-17.634636 14.308891-31.933293 31.93227-31.933293l63.889099 0c17.634636 0 31.93227 14.298658 31.93227 31.933293l0 95.821369c0 35.282574 28.596292 63.877843 63.87682 63.877843L765.098927 766.373455c35.281551 0 63.87682-28.595268 63.87682-63.877843l0-95.821369c0-17.634636 14.298658-31.933293 31.943526-31.933293l63.877843 0c17.634636 0 31.933293 14.298658 31.933293 31.933293l0 159.699212C956.729385 836.939627 899.538849 894.125047 828.975746 894.125047L828.975746 894.125047zM249.938957 267.509636c12.921287-12.919241 33.884738-12.919241 46.807049 0l148.97087 148.971893L445.716876 94.89323c0-17.634636 14.300704-31.94762 31.933293-31.94762l63.875796 0c17.637706 0 31.945573 14.312984 31.945573 31.94762l0 321.588299 148.97087-148.971893c12.921287-12.919241 33.875528-12.919241 46.796816 0l46.814212 46.818305c12.921287 12.922311 12.921287 33.874505 0 46.807049L552.261471 624.930025c-1.140986 1.137916-21.664416 13.68365-42.315758 13.69286-20.87647 0.010233-41.878806-12.541641-43.020816-13.69286L203.121676 361.13499c-12.922311-12.933567-12.922311-33.884738 0-46.807049L249.938957 267.509636 249.938957 267.509636z" p-id="8023" fill="#515151"></path></svg>
+        </a>
+        <a lay-event="importSrt" id="importSrt" title="导入srt字幕">
+            <svg t="1667738414970" class="icon import" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="7594" data-darkreader-inline-fill="" width="16" height="16"><path d="M828.465335 900.361927h-81.522914l-26.171563-68.587544h-120.329025l-24.66745 68.587544h-79.717979l117.320799-300.822562h94.458285z m-136.272621-143.793184l-32.488836-87.238543-30.683902 86.93772z" fill="#515151" p-id="7595" data-darkreader-inline-fill="" style="--darkreader-inline-fill:#fffee0;"></path><path d="M300.822562 572.766157v360.987074a90.246769 90.246769 0 0 0 90.246768 90.246769h541.480611a90.246769 90.246769 0 0 0 90.246769-90.246769v-360.987074a90.246769 90.246769 0 0 0-90.246769-90.246768H391.06933a90.246769 90.246769 0 0 0-90.246768 90.246768z m601.645123 360.987074H421.151586a30.082256 30.082256 0 0 1-30.082256-30.082256v-300.822561a30.082256 30.082256 0 0 1 30.082256-30.082257h481.316099a30.082256 30.082256 0 0 1 30.082256 30.082257v300.822561a30.082256 30.082256 0 0 1-30.082256 30.082256zM631.426557 318.871915l-180.493537 120.329025a30.082256 30.082256 0 0 1-46.92832-24.968273v-240.658049a30.082256 30.082256 0 0 1 46.92832-24.968273l180.493537 120.329025a30.082256 30.082256 0 0 1 0 49.936545z" fill="#515151" p-id="7596" data-darkreader-inline-fill="" style="--darkreader-inline-fill:#fffee0;"></path><path d="M120.329025 572.766157a30.082256 30.082256 0 0 1-30.082256-30.082256v-421.151586a30.082256 30.082256 0 0 1 30.082256-30.082256h782.13866a30.082256 30.082256 0 0 1 30.082256 30.082256v270.740305h90.246769v-300.822561a90.246769 90.246769 0 0 0-90.246769-90.246769H90.246769a90.246769 90.246769 0 0 0-90.246769 90.246769v481.316098a90.246769 90.246769 0 0 0 90.246769 90.246769h120.329024v-90.246769z" fill="#515151" p-id="7597" data-darkreader-inline-fill="" style="--darkreader-inline-fill:#fffee0;"></path></svg>
+            <svg t="1667738744319" class="icon done layui-hide" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="15924" width="16" height="16"><path d="M514.048 59.392q93.184 0 174.592 35.328t142.336 96.768 96.256 143.36 35.328 175.104-35.328 175.616-96.256 143.872-142.336 96.768-174.592 35.328-175.104-35.328-142.848-96.768-96.256-143.872-35.328-175.616 35.328-175.104 96.256-143.36 142.848-96.768 175.104-35.328zM795.648 423.936q18.432-18.432 19.456-45.568t-17.408-45.568-45.056-17.92-45.056 18.944l-288.768 288.768-99.328-98.304q-18.432-18.432-45.056-18.944t-45.056 17.92-18.944 43.52 17.92 43.52l142.336 143.36q18.432 18.432 48.128 17.92t48.128-18.944l-4.096 4.096z" p-id="15925" fill="#515151"></path></svg>
+            <img src="../img/loading.gif" class="icon loading layui-hide" style="height: 16px;margin-bottom: 8px;">
+        </a>
+        <input type="file" name="file" class="importSrtBtn" style="display: none;">
+    </div>
+</script>
+<script>
+    layui.use(['form', 'table', 'laydate', 'element'], function (){
+        const $ = layui.jquery,
+            form = layui.form,
+            table = layui.table,
+            laydate = layui.laydate;
+        let downloadingIdList = [];
+        let interval = null;
+        const liveStatusDict = ["直播预告", "直播中", "已结束"];
+        table.render({
+            elem: '#liveInfo',
+            method:'post',
+            cols: [[
+                {field: 'id', width: 40, title: 'id', hide: true},
+                {field: 'liveDate', width: 120, title: '日期', sort: true},
+                {field: 'title', title: '标题', templet: (d)=>{
+                    const title = d.title ? d.title.replace("陈一发儿：", "") : "-";
+                    return getATag(d.url, title);
+                }},
+                {field: 'liveStatus', width: 90, title: '直播状态', templet: (d)=>{
+                    if(d.liveStatus){
+                        return liveStatusDict[d.liveStatus];
+                    }
+                    return "-";
+                }},
+                {field: 'viewCount', width: 85, title: '播放数', align: 'right', templet: (d)=>{
+                    return formatNum(d.viewCount);
+                }},
+                {field: 'likeCount', width: 75, title: '点赞数', align: 'right', templet: (d)=>{
+                    return formatNum(d.likeCount);
+                }},
+                {field: 'chatCount', width: 75, title: '弹幕数', align: 'right', templet: (d)=>{
+                    return getChatCount(d);
+                }},
+                {title: '操作', width: 100, toolbar: '#currentTableBar', align: 'center'}
+            ]],
+            loading: true,
+            url: '../api/liveInfo/queryList',
+            page: true,
+            limits: [10, 15, 35, 50, 100],
+            limit: 10,
+            done: (obj) => {
+                const list = obj.data;
+                // console.log(list)
+                //初始化按钮状态
+                for(let i = 0; i < list.length; i++){
+                    const data = list[i];
+                    const tr = $(".layui-table tr[data-index=" + i + "]");
+                    updateStatus(tr, data);
+                    if(data.downloadStatus == "1" && downloadingIdList.indexOf(data.id) == -1){
+                        //正在导入弹幕数据，实时更新
+                        downloadingIdList.push(data.id);
+                    }
+                }
+                if(downloadingIdList.length > 0){
+                    setDownloadingInterval();
+                }
+                //绑定事件
+                $(".importSrtBtn").unbind("change").change((e) => {
+                    const el = e.target;
+                    const liveDate = $(el).data("liveDate");
+                    const file = el.files[0];
+                    let form = new FormData();
+                    form.append("file", file);
+                    form.append("liveDate", liveDate);
+                    layer.msg("正在导入字幕数据...");
+                    $(el).prev().find(".icon").addClass("layui-hide");
+                    $(el).prev().find(".loading").removeClass("layui-hide");
+                    $.ajax({
+                        url: '../api/liveInfo/importSrt',
+                        data: form,
+                        processData: false,
+                        contentType: false,
+                        method: 'post'
+                    }).then((result) => {
+                        const code = result.code;
+                        const msg = result.msg;
+                        $(el).parent().find(".loading").addClass("layui-hide");
+                        if(code != 200){
+                            layer.msg("导入失败，原因：" + msg);
+                            $(el).parent().find(".import").removeClass("layui-hide");
+                        }else{
+                            layer.msg("导入成功");
+                            $(el).parent().find(".done").removeClass("layui-hide");
+                            table.reload('liveInfo');
+                        }
+                    }, () => {
+                        $(el).parent().find(".loading").addClass("layui-hide");
+                        $(el).parent().find(".import").removeClass("layui-hide");
+                        layer.msg("导入失败");
+                    })
+                })
+            }
+        });
+        table.on('tool(currentTableFilter)', function (obj){
+            const data = obj.data;
+            const tr = obj.tr;
+            if(obj.event === 'downLiveChat'){
+                if(data.liveStatus == "2" && data.liveChatCount > 0){
+                    layer.confirm('该日期已存在'+ data.liveChatCount +'条弹幕，确定要重新下载吗？已有的弹幕数据将会被覆盖！', function (){
+                        downloadChatData(data, tr);
+                    })
+                }else if(data.downloadStatus == "1"){
+                    $.ajax({
+                        url: '../api/liveInfo/stopDownload',
+                        data: {
+                            id: data.id,
+                            url: data.url
+                        },
+                        method: 'post'
+                    }).then((result) => {
+                        const code = result.code;
+                        const msg = result.msg;
+                        if(code != 200){
+                            layer.msg("操作失败，原因：" + msg);
+                        }else if(msg){
+                            layer.msg(msg);
+                        }
+                        table.reload('liveInfo');
+                    })
+                }else{
+                    downloadChatData(data, tr);
+                }
+            }else if(obj.event === 'edit'){
+                showLiveDetailEditDialog(data);
+            }else if(obj.event === 'importSrt'){
+                $(tr).find(".importSrtBtn").data("liveDate", data.liveDate);
+                $(tr).find(".importSrtBtn").click();
+            }else if(obj.event === 'delete'){
+                layer.confirm('确定删除该条数据吗？', function (){
+                    const delInfo = {
+                        id: data["id"],
+                        liveStatus: "4"
+                    };
+                    $.ajax({
+                        url: '../api/liveInfo/updateLiveInfo',
+                        data: delInfo,
+                        method: 'post'
+                    }).then(() => {
+                        obj.del();
+                        layer.closeAll();
+                        layer.msg("删除成功");
+                    }, () => {
+                        layer.msg("删除失败");
+                    })
+                });
+            }
+        });
+        form.on('submit(add-btn)', data => {
+            if($("#submit").hasClass("layui-btn-disabled")){
+                return false;
+            }
+            $("#submit").addClass("layui-btn-disabled");
+            //执行搜索重载
+            const liveInfo = data.field;
+            liveInfo.url = $.trim(liveInfo.url);
+            liveInfo.title = $.trim(liveInfo.title);
+            liveInfo.downLiveChat = $("input[name='downLiveChat']").prop("checked");
+            liveInfo.getLiveInfo = $("input[name='getLiveInfo']").prop("checked");
+            $.ajax({
+                url: '../api/liveInfo/addLiveInfo',
+                data: liveInfo,
+                method: 'post',
+                // processData: false,
+                // contentType: false
+            }).then((result) => {
+                const code = result.code;
+                const msg = result.msg;
+                if(code != 200){
+                    layer.msg("新增失败，原因：" + msg);
+                }else{
+                    layer.msg("新增成功");
+                }
+                table.reload('liveInfo');
+                $("#submit").removeClass("layui-btn-disabled");
+            }, () => {
+                $("#submit").removeClass("layui-btn-disabled");
+                layer.msg("新增失败");
+            })
+            return false;
+        });
+        laydate.render({
+            elem: '#liveDate'
+        });
+        function getChatCount(data){
+            const content = '<span class="chatCount" data-id=' + data.id;
+            if(data.platform == "t" || data.liveStatus == "1"){
+                return  content + '>'+ formatNum(data.livingChatCount) +'</span>';
+            }
+            if(data.liveChatCount){
+                return content + '>'+ formatNum(data.liveChatCount) +'</span>';
+            }
+            return content + ' style="color: blue;">'+ formatNum(data.livingChatCount) +'</span>';
+        }
+        function updateStatus(tr, data){
+            const downLiveChat = tr.find("#downLiveChat");
+            const downloadStatus = data.downloadStatus;
+            const liveChatCount = data.liveChatCount;
+            downLiveChat.find(".icon").addClass("layui-hide");
+            if(downloadStatus == "1"){
+                //正在导入弹幕数据
+                downLiveChat.find(".loading").removeClass("layui-hide");
+                downLiveChat.attr("title", "正在导入弹幕数据");
+            }else if(downloadStatus == "2" && liveChatCount > 0){
+                //导入完成
+                downLiveChat.find(".done").removeClass("layui-hide");
+                downLiveChat.attr("title", "已导入弹幕数据");
+            }else if(downloadStatus == "4"){
+                //导入失败
+                downLiveChat.find(".error").removeClass("layui-hide");
+                downLiveChat.attr("title", "导入失败");
+            }else{
+                downLiveChat.find(".down").removeClass("layui-hide");
+                downLiveChat.attr("title", "导入弹幕数据");
+            }
+            const importSrt = tr.find("#importSrt");
+            const srtCount = data.srtCount;
+            if(srtCount > 0){
+                importSrt.find(".icon").addClass("layui-hide");
+                importSrt.find(".done").removeClass("layui-hide");
+                importSrt.attr("title", "已导入字幕数据");
+            }
+        }
+        function setDownloadingInterval(){
+            if(interval != null){
+                clearInterval(interval);
+            }
+            interval = setInterval(()=>{
+                $.ajax({
+                    url: '../api/liveInfo/queryListById',
+                    data: {ids: downloadingIdList.join(",")},
+                    method: 'post'
+                }).then((result) => {
+                    downloadingIdList = [];
+                    for(let i = 0; i < result.length; i++){
+                        const data = result[i];
+                        const tr = $(".chatCount[data-id="+ data.id +"]").closest("tr");
+                        updateStatus(tr, data);
+                        if(data.downloadStatus == "1"){
+                            //正在导入弹幕数据
+                            downloadingIdList.push(data.id);
+                        }
+                        tr.find(".chatCount").html(getChatCount(data));
+                    }
+                    if(downloadingIdList.length == 0){
+                        clearInterval(interval);
+                    }
+                }, () => {
+                    clearInterval(interval);
+                    layer.msg("更新状态失败");
+                })
+            }, 10000)
+        }
+        function downloadChatData(data, tr){
+            updateStatus(tr, {downloadStatus: "1"});
+            data["updateTime"] = undefined;
+            $.ajax({
+                url: '../api/liveInfo/downloadChatData',
+                data: data,
+                method: 'post'
+            }).then((result) => {
+                const code = result.code;
+                const msg = result.msg;
+                if(code == 200){
+                    layer.msg("正在导入弹幕数据...");
+                    if(!downloadingIdList || downloadingIdList.indexOf(data.id) == -1){
+                        downloadingIdList.push(data.id);
+                    }
+                    setDownloadingInterval();
+                }else{
+                    layer.msg("弹幕下载失败，原因：" + msg);
+                }
+            }, () => {
+                layer.msg("弹幕下载失败");
+            })
+        }
+        initSchemaNav();
+    })
+</script>
+</body>
+</html>

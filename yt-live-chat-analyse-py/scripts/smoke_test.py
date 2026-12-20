@@ -1,0 +1,70 @@
+"""接口冒烟测试：验证登录、按年路由、主要列表接口可用。
+
+    python scripts/smoke_test.py
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app import app
+
+client = app.test_client()
+
+# 1. 登录
+resp = client.post("/api/auth/login", data={"userName": "admin", "password": "admin123"})
+assert resp.status_code == 200 and resp.json["code"] == 200, resp.json
+token = resp.json["msg"]
+print("[OK] 登录成功，拿到 token")
+
+headers = {"Authorization": f"Bearer {token}", "X-Schema": "2026"}
+
+# 2. 主库（2026）接口
+checks = [
+    ("GET", "/api/liveInfo/queryListBySelector", None),
+    ("GET", "/api/liveInfo/queryLiveInfo?liveDate=2026-08-29", None),
+    ("GET", "/api/liveInfo/queryList?page=1&limit=10", None),
+    ("GET", "/api/liveChat/queryList?liveDate=2026-08-24&page=1&limit=10", None),
+    ("GET", "/api/liveChat/queryEmotes", None),
+    ("GET", "/api/authorInfo/queryListBySelector", None),
+    ("GET", "/api/analyse/queryHotList?liveDate=2026-12-19&intervalMinutes=5", None),
+    ("GET", "/api/srtInfo/queryList?liveDate=2026", None),
+]
+for method, path, body in checks:
+    response = client.open(path, method=method, headers=headers, data=body)
+    assert response.status_code == 200, (path, response.status_code, response.data[:200])
+    body = response.json
+    summary = f"code={body.get('code')}" if isinstance(body, dict) else f"list({len(body)})"
+    print(f"[OK] {path} -> {summary}")
+
+# 3. 按年路由：2025 库里的字幕数据
+headers_2025 = {"Authorization": f"Bearer {token}", "X-Schema": "2025"}
+response = client.get("/api/srtInfo/queryList", headers=headers_2025)
+assert response.status_code == 200 and response.json["count"] >= 1, response.json
+print(f"[OK] X-Schema=2025 路由正确，字幕条数={response.json['count']}")
+
+# 4. 写操作：新增一条弹幕
+response = client.post(
+    "/api/liveChat/addLiveChat",
+    headers=headers,
+    json={"liveDate": "2026-08-24", "authorName": "冒烟测试", "message": "晚上好", "timestamp": 1787576341999999},
+)
+assert response.status_code == 200 and response.json["msg"] == "success", response.json
+print("[OK] addLiveChat 写入成功")
+
+# 5. ASS 弹幕生成
+response = client.get(
+    "/api/liveInfo/downloadBullet?liveDate=2026-08-24&startTimestamp=1787576341249867",
+    headers=headers,
+)
+assert response.status_code == 200 and response.json["code"] == 200, response.json
+assert len(response.json["data"]) == 3, response.json
+print(f"[OK] downloadBullet 生成成功：{response.json['data'][1]}")
+
+# 6. 未登录应返回 401
+response = client.get("/api/liveInfo/queryList")
+assert response.status_code == 401, response.status_code
+print("[OK] 未登录拦截正常")
+
+print("\n全部冒烟测试通过。")
