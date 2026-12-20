@@ -222,16 +222,17 @@ create table live_info
     timeline          text,
     summary           text,
     mind_map          text,
+    comment_count     bigint,
     view_count        bigint,
     like_count        varchar(10)  default NULL::character varying,
     live_chat_count   bigint,
     living_chat_count bigint,
     srt_count         bigint,
-    platform          varchar(1)   default NULL::character varying,
+    platform          varchar(0)   default NULL::character varying,
     start_timestamp   bigint,
     duration_time     varchar(10)  default NULL::character varying,
-    live_status       varchar(1)   default '0'::character varying,
-    download_status   varchar(1)   default '0'::character varying,
+    live_status       varchar(0)   default '0'::character varying,
+    download_status   varchar(0)   default '0'::character varying,
     update_time       timestamp without time zone
 );
 
@@ -287,7 +288,7 @@ create table live_info_log
     living_view_count bigint,
     like_count        varchar(10)  default NULL::character varying,
     living_chat_count bigint,
-    platform          varchar(1)   default NULL::character varying,
+    platform          varchar(0)   default NULL::character varying,
     update_timestamp  bigint,
     live_status       varchar(1)   default '0'::character varying,
     update_time       timestamp without time zone
@@ -411,7 +412,7 @@ create table video_info
     img              varchar(200) default NULL::character varying,
     view_count       bigint,
     like_count       varchar(10)  default NULL::character varying,
-    platform         varchar(1)   default NULL::character varying,
+    platform         varchar(0)   default NULL::character varying,
     duration_time    varchar(10)  default NULL::character varying,
     update_time      timestamp without time zone,
     comment_count    bigint,
