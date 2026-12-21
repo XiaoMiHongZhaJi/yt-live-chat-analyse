@@ -89,12 +89,20 @@ def _copy_table(pg_conn, table: str, sqlite_conn: sqlite3.Connection,
                 values.append(None)
             elif column.endswith("_timestamp") or column == "timestamp":
                 values.append(int(value))
+            # Boolean 类型转换
+            elif column in ("is_custom_emoji", "in_use"):
+                if value.lower() in ("t", "true", "1"):
+                    values.append(1)
+                elif value.lower() in ("f", "false", "0"):
+                    values.append(0)
+                else:
+                    values.append(None)
             elif column in ("count", "total_count", "view_count", "comment_count",
                             "message_count", "author_name_count", "emotes_count",
                             "blocked", "serial", "interval_seconds", "start_second",
                             "like_count", "living_chat_count", "living_view_count",
                             "live_chat_count", "srt_count", "return_count", "spend_time",
-                            "is_custom_emoji", "in_use", "blocked_type"):
+                            "blocked_type"):
                 try:
                     values.append(int(float(value)))
                 except ValueError:

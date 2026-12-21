@@ -62,7 +62,7 @@ def query_list():
         rows, total = paginate(
             "SELECT t.* FROM live_chat_data t WHERE t.blocked = 0 "
             "AND t.live_date LIKE ? AND t.author_name LIKE ? AND t.message LIKE ? "
-            "ORDER BY t.timestamp ASC",
+            "ORDER BY t.timestamp DESC",
             "SELECT COUNT(*) AS total FROM live_chat_data t WHERE t.blocked = 0 "
             "AND t.live_date LIKE ? AND t.author_name LIKE ? AND t.message LIKE ?",
             (f"{live_date}%", f"%{author_name}%", f"%{message}%"),
