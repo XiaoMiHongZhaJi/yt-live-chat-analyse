@@ -12,8 +12,7 @@
 
 用法：
   pip install psycopg2-binary
-  python scripts/migrate_from_pg.py \
-      --dsn "host=127.0.0.1 port=5432 dbname=yt_live_chat_analyse user=root password=root" \
+  python scripts/migrate_from_pg.py --dsn "host=127.0.0.1 port=5432 dbname=yt_live_chat_analyse user=root password=root" \
       --year 2026 \
       --batch 50000
 
@@ -63,7 +62,7 @@ def _copy_table(pg_conn, table: str, sqlite_conn: sqlite3.Connection,
     columns = _columns(sqlite_conn, table)
     column_list = ", ".join(columns)
     placeholders = ", ".join("?" for _ in columns)
-    sql = f"INSERT OR IGNORE INTO {table} ({column_list}) VALUES ({placeholders})"
+    sql = f"INSERT INTO {table} ({column_list}) VALUES ({placeholders})"
 
     where = ""
     if table in YEARLY_TABLES and year:

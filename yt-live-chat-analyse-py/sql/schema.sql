@@ -35,8 +35,6 @@ CREATE TABLE IF NOT EXISTS author_info (
     update_time         TEXT,               -- 最后更新时间
     blocked             INTEGER NOT NULL DEFAULT 0 -- 是否屏蔽：0 正常 1 消息屏蔽 2 昵称屏蔽 4 删除
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_author_id ON author_info(author_id);
-CREATE INDEX IF NOT EXISTS idx_author_last_ts ON author_info(last_timestamp DESC);
 
 -- ---------------------------- 屏蔽词 ----------------------------
 CREATE TABLE IF NOT EXISTS blocked_keywords (
@@ -55,7 +53,6 @@ CREATE TABLE IF NOT EXISTS emotes_data (
     name            TEXT,                               -- 颜文字名称
     in_use          INTEGER DEFAULT 0 CHECK (in_use IN (0, 1))
 );
-CREATE INDEX IF NOT EXISTS idx_emotes_name ON emotes_data(name);
 
 -- ---------------------------- 热门弹幕统计（分析结果缓存） ----------------------------
 CREATE TABLE IF NOT EXISTS hot_list (
@@ -70,7 +67,6 @@ CREATE TABLE IF NOT EXISTS hot_list (
     end_time         TEXT,
     messages         TEXT               -- JSON 数组字符串
 );
-CREATE INDEX IF NOT EXISTS idx_hot_list_query ON hot_list(live_date, interval_seconds, id);
 
 -- ---------------------------- 录像弹幕（千万级主表） ----------------------------
 -- 去重语义与 Java 一致：insertNotExists 按 timestamp 判重。
@@ -90,11 +86,6 @@ CREATE TABLE IF NOT EXISTS live_chat_data (
     emotes_count    INTEGER DEFAULT 0,
     blocked         INTEGER DEFAULT 0
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_live_chat_timestamp ON live_chat_data(timestamp);
-CREATE INDEX IF NOT EXISTS idx_live_chat_date_ts ON live_chat_data(live_date, timestamp);
-CREATE INDEX IF NOT EXISTS idx_live_chat_author_id ON live_chat_data(author_id);
-CREATE INDEX IF NOT EXISTS idx_live_chat_author_name ON live_chat_data(author_name);
-CREATE INDEX IF NOT EXISTS idx_live_chat_blocked ON live_chat_data(blocked);
 
 -- ---------------------------- 直播弹幕（直播过程中的实时弹幕） ----------------------------
 CREATE TABLE IF NOT EXISTS living_chat_data (
@@ -112,11 +103,6 @@ CREATE TABLE IF NOT EXISTS living_chat_data (
     emotes_count    INTEGER DEFAULT 0,
     blocked         INTEGER DEFAULT 0
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_living_chat_timestamp ON living_chat_data(timestamp);
-CREATE INDEX IF NOT EXISTS idx_living_chat_date_ts ON living_chat_data(live_date, timestamp);
-CREATE INDEX IF NOT EXISTS idx_living_chat_author_id ON living_chat_data(author_id);
-CREATE INDEX IF NOT EXISTS idx_living_chat_author_name ON living_chat_data(author_name);
-CREATE INDEX IF NOT EXISTS idx_living_chat_blocked ON living_chat_data(blocked);
 
 -- ---------------------------- 直播信息 ----------------------------
 CREATE TABLE IF NOT EXISTS live_info (
@@ -141,8 +127,6 @@ CREATE TABLE IF NOT EXISTS live_info (
     download_status   TEXT DEFAULT '0',  -- 0 未下载 1 下载中 2 已下载 4 失败
     update_time       TEXT
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_live_info_date ON live_info(live_date);
-CREATE INDEX IF NOT EXISTS idx_live_info_url ON live_info(url);
 
 -- ---------------------------- 直播信息变化日志 ----------------------------
 CREATE TABLE IF NOT EXISTS live_info_log (
@@ -159,7 +143,6 @@ CREATE TABLE IF NOT EXISTS live_info_log (
     live_status       TEXT DEFAULT '0',
     update_time       TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_live_info_log_url ON live_info_log(url, id DESC);
 
 -- ---------------------------- 视频信息 ----------------------------
 CREATE TABLE IF NOT EXISTS video_info (
@@ -187,7 +170,6 @@ CREATE TABLE IF NOT EXISTS srt_data (
     end_time   TEXT,
     content    TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_srt_date_serial ON srt_data(live_date, serial);
 
 -- ---------------------------- 用户（登录鉴权，固定存主库） ----------------------------
 CREATE TABLE IF NOT EXISTS user_entity (
@@ -200,7 +182,6 @@ CREATE TABLE IF NOT EXISTS user_entity (
     update_time     TEXT,
     last_login_time TEXT
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_user_name ON user_entity(user_name);
 
 -- ---------------------------- 访问日志 ----------------------------
 CREATE TABLE IF NOT EXISTS log_entity (
@@ -216,3 +197,33 @@ CREATE TABLE IF NOT EXISTS log_entity (
     spend_time     INTEGER,
     create_time    TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
 );
+
+
+-- 索引
+CREATE UNIQUE INDEX IF NOT EXISTS uq_author_id ON author_info(author_id);
+CREATE INDEX IF NOT EXISTS idx_author_last_ts ON author_info(last_timestamp DESC);
+
+CREATE INDEX IF NOT EXISTS idx_emotes_name ON emotes_data(name);
+
+CREATE INDEX IF NOT EXISTS idx_hot_list_query ON hot_list(live_date, interval_seconds, id);
+
+CREATE INDEX IF NOT EXISTS uq_live_chat_timestamp ON live_chat_data(timestamp);
+CREATE INDEX IF NOT EXISTS idx_live_chat_date_ts ON live_chat_data(live_date, timestamp);
+CREATE INDEX IF NOT EXISTS idx_live_chat_author_id ON live_chat_data(author_id);
+CREATE INDEX IF NOT EXISTS idx_live_chat_author_name ON live_chat_data(author_name);
+CREATE INDEX IF NOT EXISTS idx_live_chat_blocked ON live_chat_data(blocked);
+
+CREATE INDEX IF NOT EXISTS uq_living_chat_timestamp ON living_chat_data(timestamp);
+CREATE INDEX IF NOT EXISTS idx_living_chat_date_ts ON living_chat_data(live_date, timestamp);
+CREATE INDEX IF NOT EXISTS idx_living_chat_author_id ON living_chat_data(author_id);
+CREATE INDEX IF NOT EXISTS idx_living_chat_author_name ON living_chat_data(author_name);
+CREATE INDEX IF NOT EXISTS idx_living_chat_blocked ON living_chat_data(blocked);
+
+CREATE INDEX IF NOT EXISTS uq_live_info_date ON live_info(live_date);
+CREATE INDEX IF NOT EXISTS idx_live_info_url ON live_info(url);
+
+CREATE INDEX IF NOT EXISTS idx_live_info_log_url ON live_info_log(url, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_srt_date_serial ON srt_data(live_date, serial);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_user_name ON user_entity(user_name);
