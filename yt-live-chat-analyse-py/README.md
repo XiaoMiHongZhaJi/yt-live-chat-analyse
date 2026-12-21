@@ -162,6 +162,8 @@ python scripts/smoke_test.py
 
 列表 / 分页接口的 `code` 为 `0`（layui 表格要求），`data` 为数组，`count` 为总条数。
 
+**字段命名**：数据库列用下划线（`live_date`），所有接口返回统一转成驼峰（`liveDate`），与原 Java 版一致。转换在 `common/json_provider.py` 全局完成，内部代码仍按数据库列名读取，不受影响。
+
 ---
 
 ## 6. 与原 Java 版的主要差异
@@ -174,7 +176,7 @@ python scripts/smoke_test.py
 | 去重 | `NOT EXISTS (SELECT 1 ...)` | `UNIQUE(timestamp)` + `INSERT OR IGNORE` |
 | 密码 | bcrypt | bcrypt（兼容原库哈希） |
 | JWT | JJWT | PyJWT（**密钥相同也不互通，需重新登录**） |
-| 字段映射 | MyBatis 自动驼峰转下划线 | `normalize_payload()` 统一转换 |
+| 字段映射 | MyBatis 自动驼峰转下划线 | 请求 `normalize_payload()`、响应 `CamelCaseJSONProvider` 双向转换 |
 
 ---
 

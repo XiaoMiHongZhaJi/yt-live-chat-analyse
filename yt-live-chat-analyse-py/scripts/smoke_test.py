@@ -38,6 +38,31 @@ for method, path, body in checks:
     summary = f"code={body.get('code')}" if isinstance(body, dict) else f"list({len(body)})"
     print(f"[OK] {path} -> {summary}")
 
+# 2.5 返回字段必须是驼峰（前端按驼峰取值，对齐 Java 版）
+response = client.get("/api/liveInfo/queryList?page=1&limit=5", headers=headers)
+row = response.json["data"][0]
+for camel, snake in (("liveDate", "live_date"), ("viewCount", "view_count"),
+                     ("liveChatCount", "live_chat_count"), ("startTimestamp", "start_timestamp")):
+    assert camel in row and snake not in row, (camel, snake, row)
+print("[OK] liveInfo 列表返回字段为驼峰")
+
+response = client.get("/api/auth/queryList?page=1&limit=5", headers=headers)
+row = response.json["data"][0]
+for camel, snake in (("userId", "user_id"), ("userName", "user_name"),
+                     ("lastLoginTime", "last_login_time")):
+    assert camel in row and snake not in row, (camel, snake, row)
+print("[OK] auth 列表返回字段为驼峰")
+
+response = client.get("/api/liveChat/queryList?liveDate=2026-08-24&page=1&limit=5", headers=headers)
+row = response.json["data"][0]
+assert "authorName" in row and "author_name" not in row, row
+print("[OK] liveChat 列表返回字段为驼峰")
+
+# 裸 dict 返回（非 Result 结构）同样要转驼峰
+response = client.get("/api/liveInfo/queryLiveInfo?liveDate=2026-08-29", headers=headers)
+assert "liveDate" in response.json and "live_date" not in response.json, response.json
+print("[OK] 裸 dict 返回字段为驼峰")
+
 # 3. 按年路由：2025 库里的字幕数据
 headers_2025 = {"Authorization": f"Bearer {token}", "X-Schema": "2025"}
 response = client.get("/api/srtInfo/queryList", headers=headers_2025)

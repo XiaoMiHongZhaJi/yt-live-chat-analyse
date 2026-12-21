@@ -10,6 +10,7 @@ from flask import Flask
 
 import config
 from .common.errors import register_error_handlers
+from .common.json_provider import CamelCaseJSONProvider
 from .db.manager import close_all_connections
 
 
@@ -22,6 +23,10 @@ def create_app() -> Flask:
 
     # 加载 config.py 中所有大写变量到 app.config
     app.config.from_object(config)
+
+    # 所有接口返回统一把下划线字段名转成驼峰，对齐原 Java/前端约定
+    # （放在 config 之后，保证 JSON 相关配置已生效）
+    app.json = CamelCaseJSONProvider(app)
 
     # JWT 与 Flask session（验证码用）共用一个密钥
     app.secret_key = config.JWT_SECRET
