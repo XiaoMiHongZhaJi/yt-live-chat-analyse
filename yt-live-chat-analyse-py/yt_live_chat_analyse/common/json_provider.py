@@ -7,7 +7,9 @@
     如果直接 jsonify 前端就会拿到 live_date，导致表格列取不到值。
 
 做法：
-    自定义 Flask 的 JSONProvider，在所有 jsonify 输出前递归转换 key。
+    自定义 Flask 的 JSONProvider：
+      1. 在所有 jsonify 输出前递归转换 key（下划线 -> 驼峰）；
+      2. 关闭 ensure_ascii，让中文直接输出，而不是转义成 \\uXXXX。
     好处是只需配置一次，所有接口（包括后续新增的）自动生效；
     内部代码仍然用下划线读数据库，不受影响。
 
@@ -40,11 +42,15 @@ def camelize(obj: Any) -> Any:
 
 
 class CamelCaseJSONProvider(DefaultJSONProvider):
-    """全局响应序列化器：输出前自动把下划线字段名转成驼峰。
+    """全局响应序列化器：字段名转驼峰 + 中文不转义。
 
     只覆盖 response()，不覆盖 dumps()，这样 Flask session 的序列化
-    不受影响（session 也走 app.json.dumps，但不需要字段转换）。
+    不受字段转换影响。ensure_ascii=False 是类属性，会同时让 dumps 输出
+    中文，但 session 里只存验证码，不受影响。
     """
+
+    # Flask 默认是 True，会把中文转成 \\uXXXX；关掉后直接输出中文
+    ensure_ascii = False
 
     def response(self, *args, **kwargs):
         # jsonify 可能用位置参数（jsonify(data, 200)）或关键字参数（jsonify(data=data)）

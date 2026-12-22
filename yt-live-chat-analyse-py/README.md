@@ -162,7 +162,7 @@ python scripts/smoke_test.py
 
 列表 / 分页接口的 `code` 为 `0`（layui 表格要求），`data` 为数组，`count` 为总条数。
 
-**字段命名**：数据库列用下划线（`live_date`），所有接口返回统一转成驼峰（`liveDate`），与原 Java 版一致。转换在 `common/json_provider.py` 全局完成，内部代码仍按数据库列名读取，不受影响。
+**字段命名**：数据库列用下划线（`live_date`），所有接口返回统一转成驼峰（`liveDate`），与原 Java 版一致。转换在 `common/json_provider.py` 全局完成，内部代码仍按数据库列名读取，不受影响。同时关闭了 `ensure_ascii`，中文直接输出（不转义成 `\uXXXX`），日志里的响应片段也同步显示为中文。
 
 ### 请求日志
 
