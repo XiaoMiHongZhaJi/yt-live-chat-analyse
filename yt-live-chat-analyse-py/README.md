@@ -183,7 +183,14 @@ python scripts/smoke_test.py
 | 新方案(ass) | `new_ass` | 移植自 `json_to_ass.py`，支持防重叠、SC 颜色、统计表 / 直方图等（**默认**） |
 | 新方案(srt) | `new_srt` | 同一套弹幕数据生成 SRT 字幕 |
 
-默认方案由 `config.BULLET_SCHEME` 决定，可用环境变量 `YLC_BULLET_SCHEME` 覆盖；前端弹框的方案下拉会临时覆盖默认值。新方案的配置项在弹框里按方案分组显示，由 `utils/danmaku_converter.py` 把 SQLite 弹幕行适配成参考代码的数据格式，三种方案返回结构一致：`[日志, 文件名, 文件内容]`。
+默认方案由 `config.BULLET_SCHEME` 决定，可用环境变量 `YLC_BULLET_SCHEME` 覆盖；前端弹框的方案下拉会临时覆盖默认值。新方案的配置项在弹框里按方案动态显示（每个配置项用 `data-schemes` 标注适用方案，切换方案时隐藏无关项），由 `utils/danmaku_converter.py` 把 SQLite 弹幕行适配成参考代码的数据格式，三种方案返回结构一致：`[日志, 文件名, 文件内容]`。
+
+**弹框交互要点**（`static/pages/dialog/downloadBullet.js` + `static/pages/liveChat.html`）：
+
+- **统计表 / 直方图**：不再用独立开关，改为在各自的位置下拉框里选「关闭」或具体方位；默认开启，统计表默认左下、直方图默认左上。后端按 `statTablePos` / `statHistogramPos` 是否为 `off` 判断是否渲染（传 `off` 时文件明显变小）。
+- **字体**：字体名称改为下拉选择（宋体、仿宋、楷体、等线、黑体、微软雅黑等常见字体），对应 ASS 的 `fontName`。
+- **数字项**：字体大小、行距、间距等数字输入框带浏览器原生上下微调按钮，各项按约 10% 设置了不同的 `step`。
+- **偏好设置**：从「修改偏好设置」弹框下载成功后，配置写入浏览器 `localStorage`（key 为 `ytlc_bullet_preference`），下次打开弹框自动填充并提示「已记录偏好设置」。开始时间、延迟不写入偏好。首页「下载弹幕」下拉框的三个入口：使用默认配置 / 使用偏好设置 / 修改偏好设置。
 
 ---
 

@@ -11,7 +11,7 @@
     <script src="dialog/liveDetail.js?t=2026_01_01"></script>
     <script src="dialog/liveChatDetail.js?t=2026_01_01"></script>
     <script src="../js/marked.min.js"></script>
-    <script src="dialog/downloadBullet.js?t=2026_01_01"></script>
+    <script src="dialog/downloadBullet.js?t=2026_12_22"></script>
 </head>
 <body>
 <ul class="layui-nav layui-bg-cyan" lay-filter="demo">
@@ -245,14 +245,25 @@
         dropdown.render({
             elem: '#downloadBullet',
             data: [
-                {title: '使用默认配置', id: 1},
-                {title: '自定义...', id: 2}
+                {title: '使用偏好设置', id: 1},
+                {title: '⚙ 修改偏好', id: 2},
+                {title: '使用默认配置', id: 3}
             ],
             click: function (obj) {
                 if(obj.id == 1){
-                    downloadBullet();
+                    // 使用偏好设置：读取本地保存的配置直接下载
+                    const pref = loadBulletPreference();
+                    if(pref){
+                        downloadBullet(pref);
+                    }else{
+                        layer.msg("暂无偏好设置，请先使用「修改偏好设置」保存");
+                    }
+                    // 使用默认配置：不传 config，也不保存偏好
                 }else if(obj.id == 2){
+                    // 修改偏好设置：打开弹框，下载后保存偏好
                     showDownloadBulletDialog(downloadBullet);
+                }else if(obj.id == 3){
+                    downloadBullet();
                 }
             }
         });
@@ -341,7 +352,7 @@
                 refreshAuthorDropdown(authorName);
             }, 500);
         });
-        function downloadBullet(config) {
+        function downloadBullet(config, savePreference) {
             if($("#downloadBullet").hasClass("layui-btn-disabled")){
                 return false;
             }
@@ -386,7 +397,14 @@
                 downloadLink.click();
                 // 清理
                 document.body.removeChild(downloadLink);
-                layer.msg("下载成功 " + bulletDetail.replace(/\n/g, "<br>"));
+                // 由弹框触发的下载：保存本次配置为偏好设置并提示
+                let successTip = "下载成功 ";
+                if(savePreference && config != null){
+                    if(saveBulletPreference(config)){
+                        successTip = "下载成功，已记录偏好设置 ";
+                    }
+                }
+                layer.msg(successTip + bulletDetail.replace(/\n/g, "<br>"));
             }, () => {
                 $("#downloadBullet").removeClass("layui-btn-disabled");
                 $("#downloadBullet span").text("下载弹幕");

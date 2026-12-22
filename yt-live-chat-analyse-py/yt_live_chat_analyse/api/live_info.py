@@ -113,6 +113,17 @@ def _do_download_bullet():
         file_type = (_values().get("fileType") or "").strip().lower()
         scheme = "new_srt" if file_type == "srt" else config.BULLET_SCHEME
 
+    # 统计表 / 直方图：由位置下拉框控制，选中"关闭"(off)即关闭，其余位置均开启
+    # 同时兼容旧前端单独传 statTable / statHistogram 布尔参数的场景
+    stat_table_pos = (_values().get("statTablePos") or "bottom-left").strip()
+    stat_histogram_pos = (_values().get("statHistogramPos") or "top-left").strip()
+    stat_table_on = stat_table_pos not in ("off", "none", "false") and (
+        str(_values().get("statTable", "true")).lower() != "false"
+    )
+    stat_histogram_on = stat_histogram_pos not in ("off", "none", "false") and (
+        str(_values().get("statHistogram", "true")).lower() != "false"
+    )
+
     bullet_config = {
         "scheme": scheme,
         # ---- 旧方案(ass) ----
@@ -138,10 +149,10 @@ def _do_download_bullet():
         "hideUser": str(_values().get("hideUser", "false")).lower() == "true",
         "defaultColor": _values().get("defaultColor") or "#FFFFFF",
         "allowOverlap": str(_values().get("allowOverlap", "false")).lower() == "true",
-        "statTable": str(_values().get("statTable", "false")).lower() == "true",
-        "statHistogram": str(_values().get("statHistogram", "false")).lower() == "true",
-        "statTablePos": _values().get("statTablePos") or "bottom-left",
-        "statHistogramPos": _values().get("statHistogramPos") or "bottom-right",
+        "statTable": stat_table_on,
+        "statHistogram": stat_histogram_on,
+        "statTablePos": stat_table_pos,
+        "statHistogramPos": stat_histogram_pos,
         # ---- 新方案(srt) ----
         "srtInterval": _values().get("srtInterval", type=float) or 15,
         "srtMode": _values().get("srtMode") or "duration",
