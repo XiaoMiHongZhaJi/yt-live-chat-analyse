@@ -73,6 +73,11 @@ ANALYSE_MERGE_WORD = {
 }
 DOWNLOAD_FAILURE_RETRY_COUNT = 2
 
+# 弹幕文件生成方案（前端弹框可临时覆盖，这里是不传参数时的默认值）
+#   old_ass = 旧方案 ASS；new_ass = 新方案 ASS；new_srt = 新方案 SRT
+BULLET_SCHEME = os.getenv("YLC_BULLET_SCHEME", "new_ass")
+BULLET_SCHEMES = ("old_ass", "new_ass", "new_srt")
+
 # 直播状态
 LIVE_STATUS_PREVIEW = "0"
 LIVE_STATUS_LIVE = "1"

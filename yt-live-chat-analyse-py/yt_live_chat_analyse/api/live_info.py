@@ -106,16 +106,49 @@ def _do_download_bullet():
     if not start_timestamp:
         start_timestamp = chat_list[0]["timestamp"]
 
+    # 生成方案：前端可传 scheme 临时切换；不传则用 config 里的默认（新方案 ASS）
+    scheme = (_values().get("scheme") or "").strip()
+    if scheme not in config.BULLET_SCHEMES:
+        # 兼容旧前端的 fileType 参数
+        file_type = (_values().get("fileType") or "").strip().lower()
+        scheme = "new_srt" if file_type == "srt" else config.BULLET_SCHEME
+
     bullet_config = {
+        "scheme": scheme,
+        # ---- 旧方案(ass) ----
         "duringSecond": _values().get("duringSecond", type=int) or 15,
         "bulletBlock": _values().get("bulletBlock", type=int) or 3,
         "fontSize": _values().get("fontSize", type=int) or 25,
         "lineSpace": _values().get("lineSpace", type=int) or 5,
         "offset": _values().get("offset", type=int) or 0,
         "blocked": str(_values().get("blocked", "false")).lower() == "true",
+        # ---- 新方案(ass) ----
+        "playRes": _values().get("playRes") or "1280x720",
+        "fontName": _values().get("fontName") or "Microsoft YaHei",
+        "scrollTime": _values().get("scrollTime", type=float) or 15,
+        "scrollSpeed": _values().get("scrollSpeed", type=float),
+        "lineSpacing": _values().get("lineSpacing", type=int),
+        "danmakuSpacing": _values().get("danmakuSpacing", type=int),
+        "topMarginPct": _values().get("topMarginPct", type=float),
+        "bottomMarginPct": _values().get("bottomMarginPct", type=float),
+        "opacity": _values().get("opacity", type=float),
+        "outline": _values().get("outline", type=float),
+        "shadow": _values().get("shadow", type=float),
+        "bold": str(_values().get("bold", "false")).lower() == "true",
+        "hideUser": str(_values().get("hideUser", "false")).lower() == "true",
+        "defaultColor": _values().get("defaultColor") or "#FFFFFF",
+        "allowOverlap": str(_values().get("allowOverlap", "false")).lower() == "true",
+        "statTable": str(_values().get("statTable", "false")).lower() == "true",
+        "statHistogram": str(_values().get("statHistogram", "false")).lower() == "true",
+        "statTablePos": _values().get("statTablePos") or "bottom-left",
+        "statHistogramPos": _values().get("statHistogramPos") or "bottom-right",
+        # ---- 新方案(srt) ----
+        "srtInterval": _values().get("srtInterval", type=float) or 15,
+        "srtMode": _values().get("srtMode") or "duration",
     }
     result = live_info_service.build_bullet(chat_list, start_timestamp, bullet_config)
-    return jsonify(ok("生成ass文件成功", result))
+    label = {"old_ass": "ass", "new_ass": "ass", "new_srt": "srt"}[scheme]
+    return jsonify(ok(f"生成{label}文件成功", result))
 
 
 def _parse_start_time(start_time: str, live_date: str) -> int:

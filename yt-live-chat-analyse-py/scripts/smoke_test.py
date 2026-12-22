@@ -85,14 +85,34 @@ response = client.post(
 assert response.status_code == 200 and response.json["msg"] == "success", response.json
 print("[OK] addLiveChat 写入成功")
 
-# 5. ASS 弹幕生成
+# 5. 三种方案生成 + 默认方案
+for scheme, ext in (("old_ass", ".ass"), ("new_ass", ".ass"), ("new_srt", ".srt")):
+    response = client.get(
+        f"/api/liveInfo/downloadBullet?liveDate=2026-08-24&startTimestamp=1787576341249867&scheme={scheme}",
+        headers=headers,
+    )
+    assert response.status_code == 200 and response.json["code"] == 200, response.json
+    data = response.json["data"]
+    assert len(data) == 3 and data[1].endswith(ext) and len(data[2]) > 100, data[:2]
+    print(f"[OK] {scheme} 生成成功：{data[1]} ({len(data[2])} 字符)")
+
+# 默认方案 = 新方案 ASS
 response = client.get(
     "/api/liveInfo/downloadBullet?liveDate=2026-08-24&startTimestamp=1787576341249867",
     headers=headers,
 )
-assert response.status_code == 200 and response.json["code"] == 200, response.json
-assert len(response.json["data"]) == 3, response.json
-print(f"[OK] downloadBullet 生成成功：{response.json['data'][1]}")
+assert response.json["data"][1].endswith(".ass"), response.json
+assert "新方案" in response.json["data"][0], response.json
+print("[OK] 默认方案为新方案 ASS")
+
+# 5.5 downloadBulletFile 同步支持方案
+response = client.get(
+    "/api/liveInfo/downloadBulletFile?liveDate=2026-08-24&startTimestamp=1787576341249867&scheme=new_srt",
+    headers=headers,
+)
+assert response.status_code == 200, (response.status_code, response.data[:200])
+assert ".srt" in response.headers.get("Content-Disposition", ""), response.headers.get("Content-Disposition")
+print("[OK] downloadBulletFile 支持新方案 SRT")
 
 # 6. 未登录应返回 401
 response = client.get("/api/liveInfo/queryList")

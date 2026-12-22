@@ -18,3 +18,11 @@ venv/
 # 本地配置
 .env
 instance/
+/.idea/.gitignore
+/.idea/dataSources.xml
+/.idea/db-forest-config.xml
+/.idea/misc.xml
+/.idea/modules.xml
+/.idea/inspectionProfiles/Project_Default.xml
+/.idea/vcs.xml
+/.idea/yt-live-chat-analyse-py.iml

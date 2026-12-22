@@ -414,13 +414,27 @@ def get_live_chat_data(live_date: str) -> list:
 
 
 def get_bullet_file(content: str, filename: str) -> Path:
+    """把本次生成的内容写入文件并返回路径。
+
+    必须覆盖写入：不同方案（旧/新 ASS）可能生成同名文件，
+    若沿用「不存在才写」会下载到上一次的旧内容。
+    """
     config.BULLET_DIR.mkdir(parents=True, exist_ok=True)
     path = config.BULLET_DIR / filename
-    if not path.exists():
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(content)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
     return path
 
 
 def build_bullet(chat_list: list, start_timestamp: int, config_obj: dict) -> list:
-    return build_ass(chat_list, start_timestamp, config_obj)
+    """按方案生成弹幕文件，返回 [日志文本, 文件名, 内容]。
+
+    old_ass 走旧实现；new_ass / new_srt 走移植自 json_to_ass.py 的新实现。
+    三种方案返回结构一致，接口层无需区分。
+    """
+    scheme = config_obj.get("scheme") or config.BULLET_SCHEME
+    if scheme == "old_ass":
+        return build_ass(chat_list, start_timestamp, config_obj)
+
+    from ..utils.danmaku_converter import build_from_chat_list
+    return build_from_chat_list(chat_list, start_timestamp, scheme, config_obj)

@@ -173,6 +173,18 @@ python scripts/smoke_test.py
 
 密码、验证码、token 等敏感字段会脱敏为 `***`；日志目录可用 `YLC_LOG_DIR` 覆盖。
 
+### 弹幕生成方案
+
+`downloadBullet` / `downloadBulletFile` 通过 `scheme` 参数选择方案：
+
+| 方案 | 参数值 | 说明 |
+| --- | --- | --- |
+| 旧方案(ass) | `old_ass` | 原 Java 版逻辑，保留原有配置项 |
+| 新方案(ass) | `new_ass` | 移植自 `json_to_ass.py`，支持防重叠、SC 颜色、统计表 / 直方图等（**默认**） |
+| 新方案(srt) | `new_srt` | 同一套弹幕数据生成 SRT 字幕 |
+
+默认方案由 `config.BULLET_SCHEME` 决定，可用环境变量 `YLC_BULLET_SCHEME` 覆盖；前端弹框的方案下拉会临时覆盖默认值。新方案的配置项在弹框里按方案分组显示，由 `utils/danmaku_converter.py` 把 SQLite 弹幕行适配成参考代码的数据格式，三种方案返回结构一致：`[日志, 文件名, 文件内容]`。
+
 ---
 
 ## 6. 与原 Java 版的主要差异
