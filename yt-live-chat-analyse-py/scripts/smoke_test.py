@@ -37,6 +37,8 @@ checks = [
     ("GET", "/api/authorInfo/queryListBySelector", None),
     ("GET", "/api/analyse/queryHotList?liveDate=2026-12-19&intervalMinutes=5", None),
     ("GET", "/api/srtInfo/queryList?liveDate=2026", None),
+    ("GET", "/api/userStats/queryActiveUsers?startDate=2026-12-01&endDate=2026-12-31&limit=10", None),
+    ("GET", "/api/userStats/queryNameSuggestions", None),
 ]
 for method, path, body in checks:
     response = client.open(path, method=method, headers=headers, data=body)
@@ -84,6 +86,74 @@ response = client.post(
 )
 assert response.status_code == 200 and response.json["msg"] == "success", response.json
 print("[OK] addLiveChat 写入成功")
+
+# 4.5 用户统计：临时造几条数据验证按 author_id 分组 / 按日期统计 / 重名确认 / 词云
+import sqlite3
+import config
+from urllib.parse import quote
+
+test_author_id = "UCsmokeuserstats00001"
+test_author_name = "统计冒烟用户"
+test_date = "2026-12-20"
+conn = sqlite3.connect(config.db_path())
+try:
+    conn.execute("DELETE FROM live_chat_data WHERE author_id = ?", (test_author_id,))
+    conn.execute("DELETE FROM author_info WHERE author_id = ?", (test_author_id,))
+    for index, message in enumerate(("晚上好美美美", "晚上好美美美", "美美美来了")):
+        conn.execute(
+            "INSERT INTO live_chat_data (live_date, author_name, author_id, message, "
+            "time_text, timestamp, blocked) VALUES (?, ?, ?, ?, ?, ?, 0)",
+            (test_date, test_author_name, test_author_id, message, "20:00",
+             1798000000000001 + index),
+        )
+    conn.execute(
+        "INSERT INTO author_info (author_id, last_author_name, all_author_names, "
+        "message_count, last_timestamp, blocked) VALUES (?, ?, ?, 3, 1798000000000003, 0)",
+        (test_author_id, test_author_name, test_author_name),
+    )
+    conn.commit()
+
+    resp = client.get(
+        "/api/userStats/queryActiveUsers?startDate=2026-12-20&endDate=2026-12-20&limit=50",
+        headers=headers,
+    )
+    active = [row for row in resp.json["data"] if row["authorId"] == test_author_id]
+    assert active and active[0]["messageCount"] == 3, resp.json
+    print("[OK] queryActiveUsers 按 authorId 分组统计正确")
+
+    resp = client.get(
+        "/api/userStats/queryAuthorByDate?authorId=" + test_author_id +
+        "&startDate=2026-12-01&endDate=2026-12-31", headers=headers,
+    )
+    row = next(row for row in resp.json["data"] if row["liveDate"] == test_date)
+    assert row["messageCount"] == 3, resp.json
+    print("[OK] queryAuthorByDate 按直播日期统计正确")
+
+    resp = client.get("/api/userStats/queryNameSuggestions?keyword=" + quote(test_author_name),
+                      headers=headers)
+    assert any(row["authorName"] == test_author_name for row in resp.json["data"]), resp.json
+    print("[OK] queryNameSuggestions 实时搜索正确")
+
+    resp = client.get("/api/userStats/queryAuthorsByName?authorName=" + quote(test_author_name),
+                      headers=headers)
+    assert len(resp.json["data"]) == 1 and resp.json["data"][0]["authorId"] == test_author_id, resp.json
+    print("[OK] queryAuthorsByName 重名确认数据正确")
+
+    resp = client.get("/api/userStats/queryAuthorMessages?authorId=" + test_author_id +
+                      "&page=1&limit=2", headers=headers)
+    assert resp.json["count"] == 3 and len(resp.json["data"]) == 2, resp.json
+    assert resp.json["data"][0]["liveDate"] == test_date, resp.json
+    print("[OK] queryAuthorMessages 倒序分页正确")
+
+    resp = client.get("/api/userStats/queryWordCloud?authorId=" + test_author_id, headers=headers)
+    words = {row["name"] for row in resp.json["data"]}
+    assert "美美美" in words and "晚上好" in words, resp.json
+    print("[OK] queryWordCloud 中文短语统计正确")
+finally:
+    conn.execute("DELETE FROM live_chat_data WHERE author_id = ?", (test_author_id,))
+    conn.execute("DELETE FROM author_info WHERE author_id = ?", (test_author_id,))
+    conn.commit()
+    conn.close()
 
 # 5. 三种方案生成 + 默认方案
 for scheme, ext in (("old_ass", ".ass"), ("new_ass", ".ass"), ("new_srt", ".srt")):

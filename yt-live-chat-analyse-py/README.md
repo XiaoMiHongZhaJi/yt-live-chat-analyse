@@ -153,6 +153,12 @@ python scripts/smoke_test.py
 | `/api/srtInfo/querySrtDetail` | 登录 | 字幕上下文 |
 | `/api/analyse/queryHotList` | 登录 | 热门弹幕分析 |
 | `/api/analyse/queryHotListDetail` | 登录 | 热门区间弹幕明细 |
+| `/api/userStats/queryActiveUsers` | 登录 | 活跃统计：按 author_id 分组统计时间范围内发言次数 |
+| `/api/userStats/queryAuthorByDate` | 登录 | 某用户按直播日期的发言统计（带直播地址） |
+| `/api/userStats/queryNameSuggestions` | 登录 | 用户名下拉联想（本年度 Top10 / 实时搜索） |
+| `/api/userStats/queryAuthorsByName` | 登录 | 按用户名查所有可能的 author_id（重名确认） |
+| `/api/userStats/queryAuthorMessages` | 登录 | 某 author_id 的全部发言（倒序分页） |
+| `/api/userStats/queryWordCloud` | 登录 | 某 author_id 的发言词云 |
 
 返回结构沿用 Java 版 `Result`：
 
@@ -191,6 +197,13 @@ python scripts/smoke_test.py
 - **字体**：字体名称改为下拉选择（宋体、仿宋、楷体、等线、黑体、微软雅黑等常见字体），对应 ASS 的 `fontName`。
 - **数字项**：字体大小、行距、间距等数字输入框带浏览器原生上下微调按钮，各项按约 10% 设置了不同的 `step`。
 - **偏好设置**：从「修改偏好设置」弹框下载成功后，配置写入浏览器 `localStorage`（key 为 `ytlc_bullet_preference`），下次打开弹框自动填充并提示「已记录偏好设置」。开始时间、延迟不写入偏好。首页「下载弹幕」下拉框的三个入口：使用默认配置 / 使用偏好设置 / 修改偏好设置。
+
+### 用户统计页（static/pages/userStats.html）
+
+- **活跃统计**：日期范围可手动输入或用「本周 / 本月 / 本季度 / 本年」快捷填充；按 `author_id` 分组统计发言次数，横向柱状图默认前 10，点「更多」依次为前 20 / 前 50。点击用户名或柱子弹出该用户按直播日期的竖向柱状图，点击柱子跳转到对应场次的 YouTube 直播。
+- **个人画像**：用户名下拉默认展示本年度发言最多的前 10 人，输入关键字实时搜索；点击用户名时若存在重名，弹框列出所有候选 `author_id` 及历史用户名让用户确认。确认后左侧表格按时间倒序展示该 ID 的全部发言（点击日期跳转到对应时间点），右侧按发言内容生成词云。
+- **跨年度聚合**：日期范围或个人画像查询会按年份拆分到对应 SQLite 文件，在内存里合并结果；`live_date` 使用 `[起点, 终点)` 字符串区间比较，可走日期索引。
+- **词云分词**：不引入额外依赖，用「表情标记 + 英文单词 + 中文 2~4 字片段」统计，并过滤常见语气词与短词被长词覆盖的重复项。
 
 ---
 

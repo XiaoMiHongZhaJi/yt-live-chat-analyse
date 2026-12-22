@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=0.75, minimum-scale=0.5, maximum-scale=2.0, user-scalable=yes" />
+    <title>用户统计</title>
+    <link rel="stylesheet" href="../modules/layui/css/layui.css">
+    <link rel="stylesheet" href="../css/public.css?t=2026_01_01">
+    <script src="../modules/layui/layui.js"></script>
+    <script src="../js/public.js?t=2026_01_01"></script>
+    <style>
+        .word-cloud span {display:inline-block; margin:7px 11px; line-height:1.15; cursor:default; white-space:nowrap;}
+        .author-id-item {padding:9px 12px; border-bottom:1px solid #eee; cursor:pointer;}
+        .author-id-item:hover {background:#f5f5f5;}
+        .author-id-item input {margin-right:8px;}
+        .stat-hint {color:#999; font-size:12px;}
+    </style>
+</head>
+<body>
+<ul class="layui-nav layui-bg-cyan" lay-filter="demo">
+    <li class="layui-nav-item"><a href="liveChat.html">弹幕列表</a></li>
+    <li class="layui-nav-item"><a href="analyse.html">弹幕统计</a></li>
+    <li class="layui-nav-item layui-this"><a href="userStats.html">用户统计</a></li>
+    <li class="layui-nav-item"><a href="srtInfo.html">字幕数据</a></li>
+    <!--<li class="layui-nav-item"><a href="liveInfo.html">数据管理</a></li>-->
+</ul>
+<div class="layuimini-container layuimini-page-anim">
+    <div class="layuimini-main">
+        <div class="layui-collapse">
+            <div class="layui-colla-item">
+                <h2 class="layui-colla-title">活跃统计</h2>
+                <div class="layui-colla-content layui-show">
+                    <fieldset class="table-search-fieldset">
+                        <form class="layui-form layui-form-pane" lay-filter="active-form">
+                            <div class="layui-form-item">
+                                <div class="layui-inline">
+                                    <label class="layui-form-label">日期范围</label>
+                                    <div class="layui-input-inline" style="width: 360px;">
+                                        <input type="text" class="layui-input" id="activeRange" autocomplete="off" placeholder="开始日期 ~ 结束日期">
+                                    </div>
+                                </div>
+                                <div class="layui-inline">
+                                    <button type="button" class="layui-btn layui-btn-primary layui-btn-sm" data-range="week">本周</button>
+                                    <button type="button" class="layui-btn layui-btn-primary layui-btn-sm" data-range="month">本月</button>
+                                    <button type="button" class="layui-btn layui-btn-primary layui-btn-sm" data-range="quarter">本季度</button>
+                                    <button type="button" class="layui-btn layui-btn-primary layui-btn-sm" data-range="year">本年</button>
+                                </div>
+                                <div class="layui-inline">
+                                    <button id="activeSearch" class="layui-btn" lay-submit lay-filter="active-search"><i class="layui-icon">&#xe615;</i>统计</button>
+                                </div>
+                                <div class="layui-inline">
+                                    <button id="moreUsers" type="button" class="layui-btn layui-btn-primary">更多</button>
+                                </div>
+                            </div>
+                        </form>
+                    </fieldset>
+                    <div class="layui-card">
+                        <div class="layui-card-body">
+                            <div id="activeChart" style="width:100%; min-height:520px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="layui-colla-item">
+                <h2 class="layui-colla-title">个人画像</h2>
+                <div class="layui-colla-content layui-show">
+                    <fieldset class="table-search-fieldset">
+                        <form class="layui-form layui-form-pane" lay-filter="profile-form">
+                            <div class="layui-form-item">
+                                <div class="layui-inline">
+                                    <label class="layui-form-label">用户名</label>
+                                    <div class="layui-input-inline" style="width: 320px;">
+                                        <input type="text" class="layui-input" id="profileName" autocomplete="off" placeholder="输入用户名实时查询">
+                                    </div>
+                                </div>
+                                <div class="layui-inline">
+                                    <button id="profileSearch" type="button" class="layui-btn"><i class="layui-icon">&#xe615;</i>查询</button>
+                                </div>
+                                <div class="layui-inline">
+                                    <span id="profileTip" class="stat-hint">默认展示本年度发言最多的前 10 位用户</span>
+                                </div>
+                            </div>
+                        </form>
+                    </fieldset>
+                    <div class="layui-row layui-col-space10">
+                        <div class="layui-col-md7">
+                            <table class="layui-hide" id="profileTable" lay-filter="profileTableFilter"></table>
+                        </div>
+                        <div class="layui-col-md5">
+                            <div class="layui-card">
+                                <div class="layui-card-header">发言词云</div>
+                                <div class="layui-card-body">
+                                    <div id="wordCloud" class="word-cloud" style="min-height:420px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    layui.config({base: '../modules/'}).extend({echarts: 'echarts'}).use(
+        ['form', 'table', 'laydate', 'dropdown', 'echarts', 'element'], function () {
+        const $ = layui.jquery,
+            form = layui.form,
+            table = layui.table,
+            layer = layui.layer,
+            laydate = layui.laydate,
+            dropdown = layui.dropdown,
+            echarts = layui.echarts;
+
+        let activeLimit = 10;
+        let activeData = [];
+        let activeLabels = [];
+        let activeChart = null;
+        let detailChart = null;
+        let detailRows = [];
+        let detailRange = null;
+        let currentAuthorId = null;
+        let suggestTimer = null;
+        let lastSuggestKeyword = null;
+
+        function pad(num) { return num < 10 ? '0' + num : '' + num; }
+        function fmtDate(date) { return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()); }
+        function setRange(start, end) { $('#activeRange').val(fmtDate(start) + ' ~ ' + fmtDate(end)); }
+        function getRange() {
+            const parts = ($('#activeRange').val() || '').split(/\s*~\s*/);
+            const pattern = /^\d{4}-\d{2}-\d{2}$/;
+            if (parts.length !== 2 || !pattern.test(parts[0]) || !pattern.test(parts[1])) return null;
+            return [parts[0], parts[1]];
+        }
+        function escapeHtml(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[ch]);
+        }
+        function avatarUrl(url) {
+            if (!url) return null;
+            if (url.indexOf('yt4.ggpht.com/') > -1 && url.indexOf('=s') === -1) return url + '=s32-c-k-c0x00ffffff-no-rj';
+            return url;
+        }
+        function avatarHtml(author) {
+            const url = avatarUrl(author.authorImage);
+            if (url) return '<img alt="" class="header" src="' + escapeHtml(url) + '">';
+            if (author.authorId && !isNaN(author.authorId)) return '<img alt="" class="twitch" src="https://twitch.tv/favicon.ico">';
+            return '';
+        }
+
+        // ==================== 活跃统计 ====================
+        laydate.render({
+            elem: '#activeRange',
+            type: 'date',
+            range: '~',
+            format: 'yyyy-MM-dd',
+            done: function () { loadActive(true); }
+        });
+
+        $('button[data-range]').on('click', function () {
+            const type = $(this).data('range');
+            const now = new Date();
+            let start;
+            if (type === 'week') {
+                start = new Date(now);
+                start.setDate(now.getDate() - (now.getDay() + 6) % 7);
+            } else if (type === 'month') {
+                start = new Date(now.getFullYear(), now.getMonth(), 1);
+            } else if (type === 'quarter') {
+                start = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+            } else {
+                start = new Date(now.getFullYear(), 0, 1);
+            }
+            setRange(start, now);
+            loadActive(true);
+        });
+
+        form.on('submit(active-search)', function () { loadActive(true); return false; });
+
+        $('#moreUsers').on('click', function () {
+            if (activeLimit === 10) activeLimit = 20;
+            else if (activeLimit === 20) activeLimit = 50;
+            else { layer.msg('已显示全部 50 位'); return; }
+            $(this).text(activeLimit === 50 ? '已全部' : '更多');
+            loadActive(false);
+        });
+
+        function loadActive(resetLimit) {
+            if (resetLimit) {
+                activeLimit = 10;
+                $('#moreUsers').text('更多');
+            }
+            const range = getRange();
+            if (!range) { layer.msg('请选择正确的日期范围，如 2026-01-01 ~ 2026-12-31'); return; }
+            detailRange = range;
+            $.ajax({
+                url: '../api/userStats/queryActiveUsers',
+                data: {startDate: range[0], endDate: range[1], limit: activeLimit}
+            }).then(function (res) {
+                activeData = res.data || [];
+                renderActiveChart();
+                if (!activeData.length) layer.msg('该时间范围内暂无弹幕数据');
+            });
+        }
+
+        function renderActiveChart() {
+            if (!activeChart) {
+                activeChart = echarts.init($('#activeChart')[0]);
+                activeChart.on('click', function (params) {
+                    if (params.componentType !== 'series' && params.componentType !== 'yAxis') return;
+                    let index = params.dataIndex;
+                    if (index == null) index = activeLabels.indexOf(params.value);
+                    if (index != null && activeData[index]) showAuthorDate(activeData[index]);
+                });
+                window.addEventListener('resize', function () {
+                    if (activeChart) activeChart.resize();
+                    if (detailChart) detailChart.resize();
+                });
+            }
+            const rich = {};
+            const labels = activeData.map(function (item, index) {
+                const url = avatarUrl(item.authorImage);
+                if (!url) return item.authorName;
+                const key = 'avatar' + index;
+                rich[key] = {backgroundColor: {image: 'image://' + url}, width: 20, height: 20, padding: [0, 6, 0, 0]};
+                return '{' + key + '| }' + item.authorName;
+            });
+            activeLabels = labels;
+            activeChart.setOption({
+                title: {
+                    text: detailRange[0] + ' ~ ' + detailRange[1] + ' 活跃用户前 ' + activeLimit,
+                    left: '3%', top: 8,
+                    textStyle: {fontSize: 15, color: '#666'}
+                },
+                tooltip: {
+                    trigger: 'axis', axisPointer: {type: 'shadow'},
+                    formatter: function (params) {
+                        const item = activeData[params[0].dataIndex];
+                        if (!item) return '';
+                        return avatarHtml(item) + ' <b>' + escapeHtml(item.authorName) + '</b><br>发言 ' + item.messageCount + ' 条';
+                    }
+                },
+                grid: {left: 250, right: 90, top: 55, bottom: 25, containLabel: false},
+                xAxis: {type: 'value', name: '发言条数'},
+                yAxis: {
+                    type: 'category', inverse: true, triggerEvent: true, data: labels,
+                    axisLabel: {width: 235, overflow: 'truncate', fontSize: 13, rich: rich}
+                },
+                series: [{
+                    name: '发言条数', type: 'bar', barMaxWidth: 24,
+                    data: activeData.map(item => item.messageCount),
+                    itemStyle: {color: '#5a98de'},
+                    label: {show: true, position: 'right', formatter: '{c}'}
+                }]
+            }, true);
+            activeChart.hideLoading();
+        }
+
+        function showAuthorDate(author) {
+            $.ajax({
+                url: '../api/userStats/queryAuthorByDate',
+                data: {authorId: author.authorId, startDate: detailRange[0], endDate: detailRange[1]}
+            }).then(function (res) {
+                detailRows = res.data || [];
+                const content = '<div style="padding:8px 12px;"><div id="detailChart" style="width:100%;height:400px;"></div>' +
+                    '<div class="stat-hint">点击柱状图可跳转到对应场次的 YouTube 直播</div></div>';
+                layer.open({
+                    type: 1,
+                    title: avatarHtml(author) + ' ' + escapeHtml(author.authorName) + ' · 活跃详情',
+                    area: ['920px', '540px'],
+                    skin: 'layui-layer-rim',
+                    shade: 0.3,
+                    content: content,
+                    btn: ['关闭'],
+                    success: function (layero) {
+                        detailChart = echarts.init(layero.find('#detailChart')[0]);
+                        detailChart.setOption({
+                            title: {text: author.authorName + ' 按直播日期发言统计', left: '3%', top: 5, textStyle: {fontSize: 14, color: '#666'}},
+                            tooltip: {trigger: 'axis', axisPointer: {type: 'shadow'}},
+                            grid: {left: '3%', right: '4%', top: 50, bottom: 75, containLabel: true},
+                            xAxis: {type: 'category', data: detailRows.map(row => row.liveDate), axisLabel: {rotate: 40}},
+                            yAxis: {type: 'value', name: '发言条数'},
+                            series: [{
+                                name: '发言条数', type: 'bar', barMaxWidth: 30,
+                                data: detailRows.map(row => row.messageCount),
+                                itemStyle: {color: '#16a085'}
+                            }]
+                        });
+                        detailChart.on('click', function (params) {
+                            const row = detailRows[params.dataIndex];
+                            if (row && row.url) window.open(row.url, '_blank');
+                            else layer.msg('该直播暂无地址');
+                        });
+                    },
+                    end: function () {
+                        if (detailChart) { detailChart.dispose(); detailChart = null; }
+                    }
+                });
+            });
+        }
+
+        // ==================== 个人画像 ====================
+        const nameDropdown = dropdown.render({
+            elem: '#profileName',
+            trigger: 'click',
+            closeOnClick: false,
+            data: [],
+            click: function (item) {
+                const name = $.trim(item.title);
+                if (!name) return;
+                $('#profileName').val(name);
+                lookupName(name);
+            }
+        });
+
+        function refreshSuggestions(keyword) {
+            $.ajax({
+                url: '../api/userStats/queryNameSuggestions',
+                data: keyword ? {keyword: keyword} : {}
+            }).then(function (res) {
+                const rows = res.data || [];
+                const data = rows.length ? rows.map(row => ({
+                    title: row.authorName,
+                    templet: '<span>' + escapeHtml(row.authorName) + '<span class="stat-hint">（' + row.messageCount + ' 条）</span></span>'
+                })) : [{
+                    title: ' ',
+                    templet: '<span class="stat-hint">未找到此用户</span>'
+                }];
+                if (!keyword) $('#profileTip').text('默认展示本年度发言最多的前 10 位用户');
+                nameDropdown.reloadData({data: data});
+            });
+        }
+
+        $('#profileName').on('input', function () {
+            const keyword = $.trim($(this).val());
+            if (lastSuggestKeyword === keyword) return;
+            lastSuggestKeyword = keyword;
+            clearTimeout(suggestTimer);
+            if (!keyword) { refreshSuggestions(''); return; }
+            suggestTimer = setTimeout(function () { refreshSuggestions(keyword); }, 400);
+        });
+        $('#profileSearch').on('click', function () {
+            const name = $.trim($('#profileName').val());
+            if (!name) { layer.msg('请输入用户名'); return; }
+            lookupName(name);
+        });
+
+        function lookupName(name) {
+            $.ajax({url: '../api/userStats/queryAuthorsByName', data: {authorName: name}}).then(function (res) {
+                const list = res.data || [];
+                if (!list.length) { layer.msg('未找到该用户名'); return; }
+                if (list.length === 1) { selectAuthor(list[0]); return; }
+
+                const items = list.map(function (item, index) {
+                    return '<label class="author-id-item">' +
+                        '<input type="radio" name="authorId" value="' + escapeHtml(item.authorId) + '"' + (index === 0 ? ' checked' : '') + '>' +
+                        '<b>ID：</b>' + escapeHtml(item.authorId) +
+                        '<div class="stat-hint">用户名：' + escapeHtml(item.authorNames) + '　发言：' + item.messageCount + ' 条</div></label>';
+                }).join('');
+                const content = '<div style="padding:8px 12px;">' +
+                    '<div class="stat-hint" style="padding:6px 0;">检测到 ' + list.length +
+                    ' 个同名用户，请确认要查看的 ID：</div><div style="max-height:330px;overflow:auto;">' + items + '</div></div>';
+                layer.open({
+                    type: 1, title: '同名用户确认', area: ['600px', '440px'], skin: 'layui-layer-rim',
+                    shade: 0.3, content: content, btn: ['确认', '取消'],
+                    yes: function (index, layero) {
+                        const id = layero.find('input[name="authorId"]:checked').val();
+                        if (!id) { layer.msg('请选择一个用户'); return; }
+                        const selected = list.filter(item => item.authorId === id)[0];
+                        layer.close(index);
+                        selectAuthor(selected);
+                    }
+                });
+            });
+        }
+
+        function selectAuthor(author) {
+            currentAuthorId = author.authorId;
+            $('#profileTip').text('当前 ID：' + author.authorId + '（共 ' + author.messageCount + ' 条发言）');
+            table.reload('profileTable', {
+                page: {curr: 1},
+                where: {authorId: currentAuthorId}
+            });
+            loadWordCloud(currentAuthorId);
+        }
+
+        function renderMessage(message, item) {
+            let content = escapeHtml(message || '');
+            if (item.emotesCount && content) {
+                const spanId = 'msg-' + Math.random().toString(36).slice(2);
+                content = '<span id="' + spanId + '">' + content + '</span>';
+                getEmoteMessage(item.message).then(function (html) {
+                    const span = document.getElementById(spanId);
+                    if (span) span.innerHTML = html;
+                });
+            }
+            if (item.scInfo && item.scInfo.indexOf('#') > -1) {
+                const color = item.scInfo.substring(item.scInfo.indexOf('#'), item.scInfo.indexOf('#') + 7);
+                content = '<span style="color:' + color + '">' + (item.scAmount ? '(' + escapeHtml(item.scAmount) + ') ' : '') + content + '</span>';
+            }
+            return content;
+        }
+
+        table.render({
+            elem: '#profileTable',
+            method: 'post',
+            url: '../api/userStats/queryAuthorMessages',
+            where: {authorId: ''},
+            cols: [[
+                {field: 'liveDate', width: 125, title: '直播日期', templet: function (d) {
+                    const title = '发送时间：' + formatTime(d.timestamp);
+                    if (d.url) {
+                        const href = d.timeText ? getYtUrl(d.url, d.timeText) : d.url;
+                        return '<a target="_blank" title="' + title + '" href="' + escapeHtml(href) + '">' +
+                            escapeHtml(d.liveDate) + '</a>';
+                    }
+                    return '<span title="' + title + '">' + escapeHtml(d.liveDate) + '</span>';
+                }},
+                {field: 'timeText', width: 95, title: '时间', align: 'right', templet: function (d) {
+                    return '<span title="' + formatTime(d.timestamp) + '">' + escapeHtml(d.timeText || formatTime(d.timestamp).substring(11)) + '</span>';
+                }},
+                {field: 'authorName', width: 150, title: '用户名', templet: d => escapeHtml(d.authorName)},
+                {field: 'message', minWidth: 260, title: '发言内容', templet: d => renderMessage(d.message, d)}
+            ]],
+            page: true,
+            limits: [20, 50, 100],
+            limit: 20,
+            loading: false
+        });
+
+        function loadWordCloud(authorId) {
+            $.ajax({url: '../api/userStats/queryWordCloud', data: {authorId: authorId, limit: 100}}).then(function (res) {
+                const words = res.data || [];
+                if (!words.length) { $('#wordCloud').html('<div class="stat-hint">暂无发言内容</div>'); return; }
+                const max = words[0].count || 1;
+                const colors = ['#1abc9c', '#3498db', '#9b59b6', '#e67e22', '#e74c3c', '#2ecc71', '#16a085', '#2980b9'];
+                $('#wordCloud').html(words.map(function (word, index) {
+                    const size = 12 + Math.round(26 * Math.pow(word.count / max, 0.55));
+                    return '<span title="' + escapeHtml(word.name) + '：' + word.count + ' 次" ' +
+                        'style="font-size:' + size + 'px;color:' + colors[index % colors.length] + ';">' +
+                        escapeHtml(word.name) + '</span>';
+                }).join(''));
+            });
+        }
+
+        refreshSuggestions('');
+        setRange(new Date(new Date().getFullYear(), 0, 1), new Date());
+        loadActive(true);
+        initSchemaNav();
+    });
+</script>
+</body>
+</html>

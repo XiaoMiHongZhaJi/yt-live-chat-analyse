@@ -41,11 +41,12 @@ def create_app() -> Flask:
     from .api.author_info import bp as author_info_bp
     from .api.srt_info import bp as srt_info_bp
     from .api.analyse import bp as analyse_bp
+    from .api.user_stats import bp as user_stats_bp
     from .auth.routes import bp as auth_bp
 
     for blueprint in (
         auth_bp, live_info_bp, live_chat_bp,
-        author_info_bp, srt_info_bp, analyse_bp,
+        author_info_bp, srt_info_bp, analyse_bp, user_stats_bp,
     ):
         app.register_blueprint(blueprint)
 
