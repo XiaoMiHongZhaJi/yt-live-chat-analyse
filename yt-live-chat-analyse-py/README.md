@@ -164,6 +164,15 @@ python scripts/smoke_test.py
 
 **字段命名**：数据库列用下划线（`live_date`），所有接口返回统一转成驼峰（`liveDate`），与原 Java 版一致。转换在 `common/json_provider.py` 全局完成，内部代码仍按数据库列名读取，不受影响。
 
+### 请求日志
+
+每个请求都会记录，对齐 Java 的 `LoggingFilter`：
+
+- 文件 `log/access.log`：按天轮转、保留 30 天，记录 IP、用户、方法、URL、参数、返回条数、响应片段（前 200 字符）和耗时。
+- 主库 `log_entity` 表：字段与 Java 版一致，可用 `YLC_LOG_TO_DB=0` 关闭写库。
+
+密码、验证码、token 等敏感字段会脱敏为 `***`；日志目录可用 `YLC_LOG_DIR` 覆盖。
+
 ---
 
 ## 6. 与原 Java 版的主要差异

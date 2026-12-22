@@ -8,6 +8,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# 让测试自包含：确保库表 / 测试数据 / 管理员账号存在，避免依赖手动初始化
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import init_db
+
+init_db.create_databases()
+init_db.import_test_data()
+
 from app import app
 
 client = app.test_client()
@@ -91,5 +98,25 @@ print(f"[OK] downloadBullet 生成成功：{response.json['data'][1]}")
 response = client.get("/api/liveInfo/queryList")
 assert response.status_code == 401, response.status_code
 print("[OK] 未登录拦截正常")
+
+# 7. 访问日志：文件落盘 + 写库 + 敏感信息脱敏
+import sqlite3
+import config
+
+log_file = config.LOG_DIR / config.LOG_FILE_NAME
+assert log_file.exists(), f"日志文件不存在: {log_file}"
+content = log_file.read_text(encoding="utf-8")
+assert "/api/liveInfo/queryList" in content, content[-500:]
+print(f"[OK] 访问日志已写入文件: {log_file}")
+
+conn = sqlite3.connect(config.db_path())
+row = conn.execute("SELECT COUNT(*) FROM log_entity").fetchone()
+assert row[0] > 0, "log_entity 没有记录请求"
+leaked = conn.execute(
+    "SELECT COUNT(*) FROM log_entity WHERE params LIKE '%admin123%' OR return_content LIKE '%admin123%'"
+).fetchone()[0]
+assert leaked == 0, "日志里泄露了明文密码"
+conn.close()
+print(f"[OK] log_entity 已记录 {row[0]} 条请求，密码已脱敏")
 
 print("\n全部冒烟测试通过。")

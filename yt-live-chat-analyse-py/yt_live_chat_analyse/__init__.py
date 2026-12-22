@@ -11,6 +11,7 @@ from flask import Flask
 import config
 from .common.errors import register_error_handlers
 from .common.json_provider import CamelCaseJSONProvider
+from .common.logging_config import configure_logging
 from .db.manager import close_all_connections
 
 
@@ -27,6 +28,9 @@ def create_app() -> Flask:
     # 所有接口返回统一把下划线字段名转成驼峰，对齐原 Java/前端约定
     # （放在 config 之后，保证 JSON 相关配置已生效）
     app.json = CamelCaseJSONProvider(app)
+
+    # 日志：控制台 + 按天轮转文件，访问日志和异常堆栈都会落盘
+    configure_logging(app)
 
     # JWT 与 Flask session（验证码用）共用一个密钥
     app.secret_key = config.JWT_SECRET

@@ -9,6 +9,8 @@
     YLC_PROXY           代理地址（如 http://127.0.0.1:7890）
     YLC_COOKIE_PATH     chat_downloader 使用的 cookies 文件
     YLC_LOG_LEVEL       日志级别
+    YLC_LOG_DIR         日志目录（默认项目根目录下的 log/）
+    YLC_LOG_TO_DB       是否把请求日志写入 log_entity 表（默认 1）
 """
 
 import os
@@ -21,7 +23,7 @@ SQL_DIR = BASE_DIR / "sql"
 STATIC_DIR = BASE_DIR / "static"
 UPLOAD_DIR = Path(os.getenv("YLC_UPLOAD_DIR", str(BASE_DIR / "uploads")))
 BULLET_DIR = Path(os.getenv("YLC_BULLET_DIR", str(BASE_DIR / "bullet" / "ass")))
-LOG_DIR = BASE_DIR / "log"
+LOG_DIR = Path(os.getenv("YLC_LOG_DIR", str(BASE_DIR / "log")))
 
 # ========================= 数据库 =========================
 # 与 Java 版 Constant.DEFAULT_YEAR 对应：2026 年的数据放在主库
@@ -43,6 +45,12 @@ HOST = os.getenv("YLC_HOST", "0.0.0.0")
 PORT = int(os.getenv("YLC_PORT", "80"))
 DEBUG = os.getenv("YLC_DEBUG", "0") == "1"
 LOG_LEVEL = os.getenv("YLC_LOG_LEVEL", "INFO")
+
+# 日志落盘：按天轮转，保留天数与响应片段长度对齐 Java 版（200 字符）
+LOG_FILE_NAME = "access.log"
+LOG_RETENTION_DAYS = 30
+LOG_MAX_CONTENT_LENGTH = 200
+LOG_TO_DB = os.getenv("YLC_LOG_TO_DB", "1") == "1"   # 是否写入 log_entity 表
 
 # ========================= 鉴权 =========================
 JWT_SECRET = os.getenv("YLC_JWT_SECRET", "please-change-this-jwt-secret-key-in-production")
